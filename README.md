@@ -1,1 +1,125 @@
-# Dearloom
+# Dearloom — local full-stack beta
+
+## Folder layout
+
+```
+dearloom/
+├── server.py           the server: accounts, letters, email, database
+├── render.yaml         free hosting setup for Render
+├── requirements.txt    empty: Dearloom needs nothing beyond Python
+├── DEPLOY.md           how to put it online
+├── .env.example        settings template (copy to .env, never commit .env)
+└── public/             everything the browser loads
+    ├── index.html      the app
+    ├── letter.html     the page a recipient opens
+    ├── css/            styles (style, journey, theme, book)
+    ├── js/             app code, one file per part (studio, reader, stickers, sound…)
+    └── email-art/      the painted pictures used in emails
+```
+
+Free, no pip or npm dependencies. Install Python 3.10+ and run `python server.py` in this folder. Open http://localhost:8000. Register an account. SQLite stores accounts, letters, and replies. Drafts also autosave in browser storage.
+
+AI: create a free key at https://console.groq.com/keys. Copy `.env.example` to `.env`, replace `your_key_here` with your key, and restart Python. Register or sign in. In the studio, enter a prompt and choose Magic writing or Create entire journey. Review before applying. Groq receives the submitted text only after consent. Free quotas and model availability vary; no paid fallback is configured. Keep `.env` private. No Ollama needed.
+
+Email: enable 2-step verification and create a Gmail app password if your account supports it. In PowerShell set `$env:SMTP_USER='your@gmail.com'`, `$env:SMTP_PASSWORD='your app password'`, `$env:PUBLIC_URL='https://your-public-host'` before running Python. Never commit credentials. SMTP is optional for local testing. The worker checks every 15 seconds; the server must remain running. Failed jobs can be retried from My letters. A public HTTPS deployment is necessary for external recipients; localhost links only work on your own computer. No hosting is included. SMTP acceptance is not proof of inbox delivery.
+
+This is a local beta, not a hardened public service. Before public deployment add HTTPS, rate limits, CSRF/session hardening, hashed letter PINs, media storage limits, transactional job claiming/idempotency, automatic retry/backoff, backups, and abuse prevention. Recurrence uses fixed day intervals. Theme variations share a common scene layout. No one-time access, voice recording, delivery webhooks or live countdown yet. Uploaded audio/video works. Date inputs use device timezone. Do not expose this development server directly to the internet.
+
+## V4 custom soundtrack
+In the studio design settings, upload a supported audio file (up to 10 MB), preview it, adjust volume, and save to your account. The audio is stored inside the letter in SQLite, and loops after the recipient opens the envelope. Browser codec support varies. Large audio may exceed browser draft storage; save to your account before closing. Total request limit is 25 MB including base64 media. Only share audio you have rights to distribute. Existing built-in melodies remain available. Email contains a link, not embedded audio. Preserve your existing .env and unfold.db when upgrading.
+
+## V5 — Immersive reading
+The soundtrack begins on opening the envelope, fades in over 1.8 seconds, loops across chapters, and has a discreet mute control. Muting does not reset the track. Returning to the sealed envelope stops playback. Custom uploads remain in the Design editor.
+
+## V9 — Full-screen reader
+Replace app.js, style.css, server.py, index.html and add letter.html. Keep .env, unfold.db and .git. New links use /letter.html?letter=ID; old links remain supported. Preview uses the same full-screen reader with a Studio return button. Browser UI errors are reported visibly. Browser smoke tests used injected local HTML/JS/CSS (no live API); verify actual delivery, custom audio and AI locally.
+
+## V10 — The Journey
+Add journey.js and journey.css; replace app.js, style.css (unchanged), server.py, index.html and letter.html. Keep .env, unfold.db and .git.
+The reader is now one continuous world: the envelope arrives at night, the seal cracks and the sun rises, each chapter travels further along a lantern-lit trail through morning, golden hour and sunset, and the final letter arrives at dusk. Letters unfold from thirds, words ink themselves in, photos drop in and develop, and the paper plane carries you between chapters. Arrow keys, swipes and the trail dots all navigate; tapping a page skips its animation. Reduced-motion settings are respected. A per-page atmosphere chosen in the studio still overrides the time of day.
+Seal & send has a new "Your name" field and a live preview of the exact email the recipient receives: an airmail envelope with postmark, stamp and wax seal, a personalised subject ("Hamza sealed a letter for you ✉"), inbox preview text, and Reply-To set to your account email. Fonts load from Google Fonts with system fallbacks.
+
+## V11 — Questions, stickers and soundtrack
+Add stickers.js, sound.js and ask.js; replace journey.js, journey.css, app.js, index.html, letter.html and server.py. Keep .env and unfold.db.
+- New home page inside the night-sky world. "Write a letter" starts a guided set of 14 questions, one per screen (who it is for, how it began, inside jokes, a secret, the final words, stickers and a soundtrack). The sky moves from dawn to dusk as you answer, answers autosave, and anything can be skipped. At the end it builds the full journey, which you can preview, edit in the studio or send. Signed-in users can optionally let AI polish the wording.
+- Stickers: 35 original illustrated die-cut stickers in six groups (Love, Nature, Sky, Keepsakes, Words, Tape) plus the old emoji. Add them in the studio's Decorate panel; stickers chosen in the questions are placed on every page automatically.
+- Music: the studio's music button now opens a soundtrack window with a preview button for every song. Five new generated songs (Daydream, Moonlight, Warm memories, Golden hour, Lullaby) use soft pads, a music-box melody and reverb. Upload your own song from the same window.
+
+## V12 (stage 1 of 4) — Candlelit library redesign
+Add theme.js and theme.css; replace index.html, letter.html, ask.js and server.py. Keep .env and unfold.db.
+- New look: dark leather, candle gold and forest green, with old-style serif and calligraphy fonts (EB Garamond, Cormorant Garamond, Pinyon Script from Google Fonts).
+- Dark by default; the sun/moon button in the header switches to a light parchment theme, remembered per browser.
+- New home page with an illustrated candlelit still life (the flame flickers), "How it's made" index cards, a preview of what the recipient gets, and "Begin a letter" everywhere.
+- Every existing page (studio, sign in, My letters, Seal & send, soundtrack window) is restyled to match. Questions, studio layout and the reader get rebuilt in stages 2 to 4.
+
+## V12 (stage 2 of 4) — Writing desk and Seal & send
+Add seal.js; replace ask.js, theme.css, index.html, letter.html and server.py. Keep .env and unfold.db.
+- The questions now happen at a candlelit writing desk: six parchment pages (who it's for, the occasion and feeling, how it began, what you love about them, the final words, your signature and song), turned like book pages, with a page ribbon showing progress. Save & exit anytime; it picks up where you left off.
+- After the six pages, an "Add more chapters" page lets you add as many optional chapters as you like (an inside joke, a moment you'll never forget, a hidden note, a hope for the future, a thank you, or your own titled chapter), with a live table of contents.
+- Finishing touches (stickers, optional AI polish), then the letter is "bound" and you get a contents page with Read it / Edit / Seal & send.
+- Seal & send is now three clear choices (right now, on a special date with yearly/monthly/weekly repeat, or just a private link), sign-in or sign-up right on the page, a live inbox preview, and a wax-seal confirmation screen with a copy-link button.
+- On phones, Back/Continue sit in a bar pinned to the bottom of the screen.
+
+## V12 (stage 3 of 4) — The studio
+Add studio.js; replace journey.js, journey.css, theme.css, index.html, letter.html and server.py. Keep .env and unfold.db.
+- You now edit directly on the page: click the title or words on the parchment and type. Photos have their own "Add a photo" spots with Replace/Remove.
+- Each chapter picks a layout: Text, Photo (big photo then words), Quote (one line, beautifully), Collage (up to four photos) or Freeform (the drag-anywhere canvas, with paper colours, stickers and object controls). The envelope and final letter can be Classic or Freeform. Switching away from Freeform keeps your freeform design safe, so switching back restores it.
+- Contents list on the left with drag to reorder (or Move up/down), Duplicate and Delete (undoable). "Add a chapter" adds a page and puts you straight into its title.
+- "This page" tab: layout, hidden note, chapter actions. "Letter" tab: who it's for, signature, handwriting style (book serif, handwritten, clean), ink colour, soundtrack, the letter's sticker set and the AI writing partner.
+- Undo/redo buttons and Ctrl+Z / Ctrl+Shift+Z. A small status shows when your work is saved.
+- On phones the pages become a swipeable strip at the top and the settings sit below the page; freeform dragging works with touch.
+- The reader now shows Quote and Collage chapters properly.
+
+## V12 (stage 4a) — Mood, multi-select, live preview, song trimming
+Add mood.js; replace ask.js, sound.js, studio.js, theme.css, index.html, letter.html and server.py. Keep .env and unfold.db.
+- On wide screens a live preview of the letter sits beside every question and updates as you type: title, chapters, signature, effect, atmosphere, opening and song.
+- "Who they are to you", "the occasion" and "how it should feel" now accept several answers.
+- New page "Set the mood": choose the effect (confetti, balloons, rose petals, fireworks, paper lanterns, golden sparkles, falling leaves, fireflies or none, each with a small live preview), blend up to three atmospheres (warm candlelight, rose dusk, bright morning, sepia film, golden hour, soft blue dawn) and how they open it (wax seal, blow out candles, untie a ribbon, light the fuse, release a lantern). Suggestions come from your occasion and feelings. All three can be changed later in the studio's Letter tab.
+- Your own song: after uploading, a waveform appears. Drag the two handles to choose which part plays, press "Play this part" to hear it, and turn fade in / fade out on or off. The letter plays exactly that part on a loop.
+(The reader's new effects, interactive openings and the painted occasion emails arrive in stage 4b.)
+
+## V12 (stage 4b) — The candlelit book reader
+Add book.js, book.css and the email-art folder; replace journey.js, seal.js, studio.js, theme.css, index.html, letter.html and server.py. Keep .env and unfold.db.
+- Letters now open as a candlelit book. The sender's chosen opening comes first: break the wax seal, blow out birthday candles (tap, or blow into the microphone), pull the bow to untie a ribbon, light a firework's fuse, or press and hold to light a paper lantern.
+- The chosen effect bursts as it opens, drifts gently behind the pages, and returns as a big finale on the final letter, signed in gold foil. Several atmospheres blend into the room's light.
+- Pages turn with a style picked at random each time it's opened (page turn, slide, ink fade, fold or rise).
+- The landscape journey is still available: Studio → Letter tab → Reader style.
+- Emails now carry a painted scene at the top (birthday cake, rings & roses, firefly jar, bouquet, after the rain, paper lanterns, paper plane, fireworks or candlelit desk), suggested from the occasion and changeable on Seal & send. The painting is attached inside the email, so it shows even when your app isn't online.
+
+## What's new in v13
+
+- **Freeform pages.** Rotate with the round handle and resize from the corners. Shift-click or drag a box to select several items, then group, align, distribute, lock, hide or reorder them in the layers list.
+  - Draw with a pen, add shapes, set a background image, and make pages longer (Square up to Very long).
+  - Items can hang off the edge of the page, and the page grows when you drag something below it.
+  - Snap guides help line things up. Shortcuts: Delete, arrow keys (Shift for bigger steps), Ctrl+D, Ctrl+G, Ctrl+Shift+G, Ctrl+A, Ctrl+C, Ctrl+V and Esc.
+- **Word processor.** Headings, fonts, sizes, bold, italic, underline, strikethrough, colours, highlight, alignment, lists, indents, line spacing, drop caps and links. Works on normal pages and on freeform text (double-click to write).
+- **Auto-save to your account.** When you're signed in, the letter saves to your account a moment after each change, and scheduled letters keep their delivery settings when you edit them.
+- **Save points.** Name your own save points; Dearloom also keeps an automatic one every ten minutes or so while you write. You can look at or restore any of them, and restoring saves your current version first.
+- **Keep a copy, no account needed.**
+  - Playable letter: one .html file that opens in any browser.
+  - PDF to print.
+- **Signature.** Draw it and Dearloom smooths it into a nib-style ink signature. It writes itself in gold at the end of the letter.
+
+## What's new in v14 (stage 1)
+
+- **Going online for free:** Dearloom now runs on Render with a Turso database and Brevo email. See `DEPLOY.md` for the steps.
+  - With no Turso settings it still uses the local `unfold.db` file.
+  - Visit `/api/health` to check that the database and email are set up.
+  - `/api/tick` sends any letters that are due. A free cron service can call it.
+- **Save on every screen:** the questions, the studio, Seal & send and the finished-letter screen all have a Save button.
+  - Signed in, your answers are saved to your account as you go.
+  - Signing in uploads your draft only if you had worked on it.
+- **Signature:** the ink now appears exactly where you draw, by mouse, finger or pen.
+- **Candles:** blowing into the microphone works now (the browser's noise filter was removing the blow). The flames lean as you blow. The microphone needs https or localhost; on any other address, tap the flames instead.
+- **Photos:** big phone photos (up to 25 MB) are shrunk to 1600 px as you add them, so letters stay small.
+
+## Renamed to Dearloom
+
+The app is now called **Dearloom** ("Dear…" letters worth keeping, like an heirloom). Every name a person sees has changed: the header, page titles, the reader, emails, downloads and guides.
+
+Some internal names stay the same on purpose, so nothing you've saved is lost:
+
+- the local database file `unfold.db`
+- the browser storage keys
+
+The free-hosting blueprint now creates a service called `dearloom`.

@@ -111,3 +111,5 @@ html.dl-calm #dl-busy i,html.dl-calm .dl-skel-card i{animation:none}
 @media(max-width:560px){.tr li small{display:none}}
 .em-edit textarea{width:100%;min-height:100px}
 #dl-splash{animation:dl-splash-out .6s 4s forwards}@keyframes dl-splash-out{to{opacity:0;visibility:hidden}}
+.lt-actions .lt-del{margin-left:auto;border-color:rgba(224,134,74,.45);color:#f0a070}
+.lt-card.gone{opacity:0;transform:scale(.97);transition:opacity .3s,transform .3s}

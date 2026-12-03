@@ -241,7 +241,7 @@ body.journey-mode>#app{padding:0;max-width:none;min-height:100dvh}
   .jr-nav .jr-btn.primary{padding:12px 16px}
   .jr-secret{margin-top:-40px}
 }
-@media(prefers-reduced-motion:reduce){.jr-sheet:not(.in){opacity:1}}
+html.dl-calm .jr-sheet:not(.in){opacity:1}
 
 /* ==================== v11: stickers ==================== */
 .stk{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 1.5px 1.5px rgba(60,40,20,.28)) drop-shadow(0 6px 10px rgba(60,40,20,.16))}

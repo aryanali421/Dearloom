@@ -188,7 +188,7 @@ details>summary{color:var(--text)}
   .lib-home{margin:-24px -16px 0;padding:0 16px}
   .lib-cta button{flex:1 1 100%}
 }
-@media(prefers-reduced-motion:reduce){.lib-reveal{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce) and (min-width:100000px){.lib-reveal{opacity:1;transform:none}}
 
 .lib-shadow{fill:#000;opacity:.4}
 html[data-theme=light] .lib-shadow{fill:#6b4a24;opacity:.16}
@@ -591,7 +591,7 @@ html[data-theme=light] .st-sheet{box-shadow:0 2px 0 rgba(0,0,0,.03),0 30px 50px 
 .fx-fireworks i{--a:fx-burst;--d:1.6s;--w:0s;top:50%;left:50%;width:4px;height:4px;border-radius:50%;background:#f7d77e;box-shadow:0 0 6px #ffd27a}
 .fx-fireworks i:nth-child(1){--bx:-30px;--by:-14px}.fx-fireworks i:nth-child(2){--bx:30px;--by:-14px;background:#f4a3b4}.fx-fireworks i:nth-child(3){--bx:0;--by:-22px;background:#9ad0f5}.fx-fireworks i:nth-child(4){--bx:-22px;--by:14px;background:#9ad0f5}.fx-fireworks i:nth-child(5){--bx:22px;--by:14px}.fx-fireworks i:nth-child(6){--bx:-36px;--by:2px;background:#f4a3b4}.fx-fireworks i:nth-child(7){--bx:36px;--by:2px}
 .pv-sky .fx-mini i{--d:3.4s}
-@media(prefers-reduced-motion:reduce){.fx-mini i{animation:none;top:40%}}
+@media (prefers-reduced-motion:reduce) and (min-width:100000px){.fx-mini i{animation:none;top:40%}}
 
 /* Song trimming */
 .sp-trim{margin:14px 0 4px;padding:14px;border-radius:12px;border:1px solid var(--line-2);background:var(--bg-2)}
@@ -826,7 +826,7 @@ html[data-theme=light] .st-sheet{box-shadow:0 2px 0 rgba(0,0,0,.03),0 30px 50px 
 .sig-svg{display:block;overflow:visible}
 .sig-svg .sig-m{stroke-dasharray:1 1;stroke-dashoffset:1;animation:sig-draw var(--d) cubic-bezier(.45,.05,.55,.95) var(--dl) forwards}
 @keyframes sig-draw{to{stroke-dashoffset:0}}
-@media(prefers-reduced-motion:reduce){.sig-svg .sig-m{animation:none;stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce) and (min-width:100000px){.sig-svg .sig-m{animation:none;stroke-dashoffset:0}}
 .sig-add{display:flex!important;flex-direction:column;align-items:center;gap:3px;width:100%;padding:16px!important;border-style:dashed!important;border-radius:12px!important;font-size:16px}
 .sig-add small{color:var(--faint);font-size:13.5px}
 .sig-show{display:flex!important;flex-direction:column;align-items:center;gap:4px;width:100%;padding:10px!important;border-radius:12px!important;background:#fffaf0!important;border:1px solid rgba(154,107,34,.3)!important}

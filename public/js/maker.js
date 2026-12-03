@@ -156,7 +156,7 @@ kpStatus = function (t, cls) {
 };
 function mkSwap(html, dir = 1) {
   const st = document.querySelector('#mk-stage'); if (!st) return;
-  const reduce = dlCalm();
+  const reduce = (typeof dlCalm === 'function' && dlCalm());
   st.innerHTML = `<div class="mk-page ${reduce || dir === 0 ? '' : dir < 0 ? 'in-back' : 'in'}">${html}</div>`;
   const f = st.querySelector('[data-autofocus]'); if (f && matchMedia('(pointer:fine)').matches) f.focus({preventScroll: true});
 }
@@ -488,7 +488,7 @@ const MK_ACT = {
   photoDel: a => { const [i, k] = a.split(':').map(Number), s = draft.scenes[i], ph = mkPhotos(s); ph.splice(k, 1); mkSetPhotos(s, ph); mkChanged(); mkGo('write', 0); },
   aiHelp: a => mkAI(+a),
   aiUse: a => { const i = +a, t = MK.ai?.[i]; if (!t) return; const s = draft.scenes[i]; s.body = t; delete s.bodyHtml; MK.ai[i] = ''; mkChanged(); mkGo('write', 0); },
-  aiNo: a => { MK.ai[+a] = ''; document.querySelector(`#mk-ai-${a}`).innerHTML = ''; }
+  aiNo: a => { MK.ai[+a] = ''; const bx = document.querySelector(`#mk-ai-${a}`); if (bx) bx.innerHTML = ''; }
 };
 function mkAfterAdd(own) {
   mkGo('write', 0);

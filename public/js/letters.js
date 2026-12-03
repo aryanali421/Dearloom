@@ -68,7 +68,7 @@ function trHTML(r) {
     ${s.error ? `<p class="tr-err">⚠ ${esc(s.error)} <button class="desk-link" onclick="trRetry('${esc(r.id)}',this)">Try again</button></p>` : s.sending ? '<p class="tr-note">Sending now…</p>' : s.waiting ? `<p class="tr-note">Waiting for its date. <button class="desk-link" onclick="trCancel('${esc(r.id)}',this)">Cancel delivery</button></p>` : ''}`;
 }
 async function trRefresh(lid, box) {
-  try { const r = await api('status', {id: lid}); if (box?.isConnected) box.innerHTML = trHTML(r); return r; } catch (e) { if (box?.isConnected) box.insertAdjacentHTML('beforeend', `<p class="tr-err">Couldn’t check: ${esc(e.message)}</p>`); }
+  try { const r = await api('status', {id: lid}); if (box?.isConnected) box.innerHTML = trHTML(r); return r; } catch (e) { if (/Unknown endpoint/i.test(e.message)) return; if (box?.isConnected && !box.querySelector('.tr-err.chk')) box.insertAdjacentHTML('beforeend', `<p class="tr-err chk">Couldn’t check right now: ${esc(e.message)}</p>`); }
 }
 async function trRetry(lid, btn) { await uiWith(btn, 'Retrying…', async () => { try { await api('retry', {id: lid}); await new Promise(r => setTimeout(r, 2500)); await trRefresh(lid, btn.closest('.tr-box')); } catch (e) { notice(e.message); } }); }
 async function trCancel(lid, btn) { if (!confirm('Cancel this delivery? The letter stays in My letters as a draft.')) return; await uiWith(btn, 'Cancelling…', async () => { try { await api('cancel', {id: lid}); library(); } catch (e) { notice(e.message); } }); }
@@ -90,7 +90,7 @@ library = async function () {
   stopMusic(); jrExit(); MK.active = false; document.body.classList.remove('mk-mode');
   app.innerHTML = `<section class="lt"><div class="lt-head"><div><p class="lib-kicker">My letters</p><h1 class="lib-h2">Everything you’ve <em>sealed and sent</em></h1></div><button class="primary" onclick="askStart()">＋ New letter</button></div><div id="lt-list">${uiSkeleton(3)}</div><p id="notice" class="notice" role="status"></p></section>`;
   scrollTo(0, 0);
-  try { rows = await api('list'); } catch (e) { document.querySelector('#lt-list').innerHTML = `<p class="tr-err">Couldn’t load your letters: ${esc(e.message)} <button class="desk-link" onclick="library()">Try again</button></p>`; return; }
+  try { rows = await api('list'); } catch (e) { const L = document.querySelector('#lt-list'); if (L) L.innerHTML = `<p class="tr-err">Couldn’t load your letters: ${esc(e.message)} <button class="desk-link" onclick="library()">Try again</button></p>`; return; }
   const list = document.querySelector('#lt-list'); if (!list) return;
   if (!rows.length) { list.innerHTML = '<div class="lt-empty"><p>No letters yet.</p><button class="primary" onclick="askStart()">Write your first letter</button></div>'; return; }
   const label = {draft: 'Draft', published: 'Shared as a link', scheduled: 'Scheduled', sending: 'Sending', sent: 'Sent', failed: 'Not sent'};
@@ -99,7 +99,7 @@ library = async function () {
     const isDraft = r.status === 'draft';
     return `<article class="lt-card st-${esc(r.status)}"><div class="lt-top"><div><h3>${esc(d.title || 'Untitled letter')}</h3><p class="small">${d.to ? 'For ' + esc(d.to) : ''}${r.recipient ? ' · ' + esc(r.recipient) : ''}${r.repeat_days ? ' · repeats every ' + ({365: 'year', 30: 'month', 7: 'week'}[r.repeat_days] || r.repeat_days + ' days') : ''}</p></div><span class="lt-pill">${label[r.status] || esc(r.status)}</span></div>
       ${isDraft ? '<p class="tr-note">Not sent yet.</p>' : `<div class="tr-box" data-id="${esc(r.id)}">${trHTML(r)}</div>`}
-      <div class="lt-actions"><button onclick="edit(${i})">✎ Open &amp; edit</button>${isDraft ? '' : `<button onclick="ltCopy('${esc(r.id)}',this)">⧉ Copy link</button><button onclick="trRefresh('${esc(r.id)}',this.closest('.lt-card').querySelector('.tr-box'))">↻ Check delivery</button>`}</div></article>`;
+      <div class="lt-actions"><button onclick="edit(${i})">✎ Open &amp; edit</button>${isDraft ? '' : `<button onclick="ltCopy('${esc(r.id)}',this)">⧉ Copy link</button><button onclick="trRefresh('${esc(r.id)}',this.closest('.lt-card').querySelector('.tr-box'))">↻ Check delivery</button>`}<button class="lt-del" onclick="ltDelete(${i},this)">🗑 Delete</button></div></article>`;
   }).join('');
   /* Fresh delivery details for letters that have gone out. */
   rows.filter(r => r.sent_at && r.mail_id && !r.opened_at).slice(0, 8).forEach(r => trRefresh(r.id, document.querySelector(`.tr-box[data-id="${CSS.escape(r.id)}"]`)));
@@ -109,3 +109,17 @@ async function ltCopy(lid, btn) { const u = location.origin + '/letter.html?lett
 { const e0 = edit; edit = async function (i) { uiBusy(true); try { return await e0.apply(this, arguments); } finally { uiBusy(false); } }; }
 /* The first screen fades away once everything is ready. */
 addEventListener('load', () => setTimeout(() => { const s = document.querySelector('#dl-splash'); if (s) { s.classList.add('gone'); setTimeout(() => s.remove(), 700); } }, 150));
+
+/* Delete a letter for good: the letter, its save points and replies. */
+async function ltDelete(i, btn) {
+  const r = rows[i]; if (!r) return; let t = 'this letter'; try { t = '“' + (JSON.parse(r.data).title || 'Untitled letter') + '”'; } catch (e) {}
+  const warn = ['scheduled', 'sending'].includes(r.status) ? ' It is still waiting to be sent, so it will not be sent.' : r.status === 'sent' || r.status === 'published' ? ' Its link will stop working for anyone you sent it to.' : '';
+  if (!confirm(`Delete ${t} permanently?${warn}\n\nThis can’t be undone. Download a copy first (Open & edit → Keep a copy) if you want to keep it.`)) return;
+  await uiWith(btn, 'Deleting…', async () => {
+    try {
+      await api('delete', {id: r.id});
+      if (draft?._sid === r.id) { delete draft._sid; id = null; save(); }
+      const card = btn.closest('.lt-card'); card.classList.add('gone'); setTimeout(() => library(), 350);
+    } catch (e) { notice(/Unknown endpoint/i.test(e.message) ? 'Deleting needs the latest server file (worker.js). Upload it to GitHub and try again.' : e.message); }
+  });
+}

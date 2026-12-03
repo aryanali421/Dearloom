@@ -92,7 +92,7 @@ home = function () {
       <h2 class="lib-h2">An heirloom, <em>not a link.</em></h2>
       <ul class="lib-list">
         <li>A wax-sealed opening that’s a little different every time</li>
-        <li>Pages that turn like an old book, by candlelight</li>
+        <li>A letter that unfolds and writes itself, chapter by chapter</li>
         <li>Your song, starting exactly where you choose</li>
         <li>A hidden note they can choose to unfold</li>
       </ul>

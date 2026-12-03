@@ -175,5 +175,6 @@ The free-hosting blueprint now creates a service called `dearloom`.
 - **Worlds:** By candlelight, Journey through a day, Seasons, Night sky atlas, Seaside walk and the new Lo-fi Japan, each with its own transition. Train, café and cinema letters open in Day, Lo-fi Japan and Candlelight.
 - **Atmosphere:** strongly recolours every world, can be set per chapter, and comes with ambient sound (rain, fire, waves, crickets, wind) made in the browser (`js/atmos.js`).
 - **Email:** edit the subject, from-name, message and button text on Seal & send.
+- **Delete letters** in My letters (the letter, its save points and replies; its link stops working).
 - **Tracking:** Scheduled → Sent → Delivered → Opened for every letter, with errors and Try again. My letters has been rebuilt (`js/letters.js`). Delivered comes from Mailjet; Opened is recorded when the recipient opens the link.
 - `server.py` (the old Render backup) has not been updated for photo pieces or tracking. Letters still save there whole, but use Cloudflare.

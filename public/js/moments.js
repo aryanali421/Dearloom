@@ -74,8 +74,13 @@ function moAmbient() { if (MO.amb) return; MO.amb = true; bkFxAmbient(bkEffect()
   /* Each new reading starts fresh. */
   const pv0 = preview;
   preview = function (d) {
-    if (worldOf(d) !== 'book') { bkClear(); bkFxStop(); Object.assign(BK, {active: false, opened: false, musicStarted: false, busy: false}); MO.amb = false; }
+    { bkClear(); bkFxStop(); Object.assign(BK, {active: false, opened: false, musicStarted: false, busy: false}); MO.amb = false; }
     return pv0.apply(this, arguments);
   };
   const r0 = jrReplay; jrReplay = function () { MO.amb = false; return r0.apply(this, arguments); };
 }
+
+/* "Less motion", for anyone who wants it: a quiet switch in the letter itself. */
+if (typeof dlCalm !== 'function') window.dlCalm = () => { try { return localStorage.getItem('unfoldCalm') === '1'; } catch (e) { return false; } };
+function moCalm() { const on = !dlCalm(); try { localStorage.setItem('unfoldCalm', on ? '1' : '0'); } catch (e) {} document.documentElement.classList.toggle('dl-calm', on); jrTop(JR.pos); }
+{ const t0 = jrTop; jrTop = function (pos) { t0.apply(this, arguments); const r = document.querySelector('.jr-top-r'); if (r && !r.querySelector('.mo-calm')) r.insertAdjacentHTML('afterbegin', `<button class="jr-btn ghost small mo-calm" onclick="moCalm()" aria-pressed="${dlCalm()}" title="${dlCalm() ? 'Turn animations back on' : 'Less motion'}">${dlCalm() ? '◐ Motion off' : '◐'}</button>`); }; }

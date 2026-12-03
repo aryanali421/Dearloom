@@ -1,3 +1,4 @@
+window.dlCalm = window.dlCalm || (() => { try { return localStorage.getItem('unfoldCalm') === '1'; } catch (e) { return false; } });
 /* ==================================================================
    Dearloom (v12) · The candlelit book reader
    An interactive opening chosen by the sender (wax seal, birthday
@@ -9,7 +10,7 @@
 
 const BK = {active: false, pos: -2, busy: false, revealDone: true, timers: [], history: [], seen: new Set(), trans: 'turn', opened: false};
 const BK_TRANS = ['turn', 'slide', 'fade', 'fold', 'rise'];
-const bkReduced = () => dlCalm();
+const bkReduced = () => (typeof dlCalm === 'function' && dlCalm());
 const bkN = () => viewData?.scenes?.length || 0;
 function bkLater(fn, ms) { const t = setTimeout(fn, bkReduced() ? 0 : ms); BK.timers.push(t); return t; }
 function bkClear() { BK.timers.forEach(clearTimeout); BK.timers = []; }

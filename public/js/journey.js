@@ -1,3 +1,4 @@
+window.dlCalm = window.dlCalm || (() => { try { return localStorage.getItem('unfoldCalm') === '1'; } catch (e) { return false; } });
 /* ==================================================================
    Dearloom (v10) · The Journey
    One continuous world the reader travels through: night when the
@@ -7,7 +8,7 @@
    ================================================================== */
 
 const JR = {pos: -2, opened: false, busy: false, revealDone: true, timers: [], history: [], seen: new Set(), world: null, fx: null, fxMode: 'fireflies', nightTarget: 1};
-const jrReduced = () => dlCalm();
+const jrReduced = () => (typeof dlCalm === 'function' && dlCalm());
 const jrN = () => viewData?.scenes?.length || 0;
 function jrLater(fn, ms) { const t = setTimeout(fn, jrReduced() ? 0 : ms); JR.timers.push(t); return t; }
 function jrClear() { JR.timers.forEach(clearTimeout); JR.timers = []; }

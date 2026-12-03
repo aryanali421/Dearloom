@@ -81,8 +81,8 @@ async function kpVersions() {
     const body = `<div class="kp-make"><input id="kp-label" maxlength="80" placeholder="Name this moment, e.g. Before I changed the ending" onkeydown="if(event.key==='Enter')kpMake()"><button class="primary" onclick="kpMake()">Make a save point</button></div>
       <p class="kp-lead small">Dearloom also keeps an automatic save point every ten minutes or so while you write.</p>
       <ol class="kp-list">${list.map((v, i) => `<li class="${v.auto ? 'auto' : 'own'}"><div><b>${esc(v.label)}</b><small>${esc(kpAgo(v.at))} · ${Math.max(1, Math.round(v.size / 1024))} KB</small></div><div class="kp-row"><button onclick="kpLook(${i})">Look</button><button onclick="kpRestore(${i})">Restore</button>${v.auto ? '' : `<button class="kp-del" onclick="kpDelete(${i})" aria-label="Delete save point ${esc(v.label)}">✕</button>`}</div></li>`).join('') || '<li class="empty">No save points yet. Make the first one above.</li>'}</ol>`;
-    document.querySelector('.kp-body').innerHTML = body;
-  } catch (e) { document.querySelector('.kp-body').innerHTML = `<p class="kp-lead">${esc(e.message)}</p>`; }
+    const kb = document.querySelector('.kp-body'); if (kb) kb.innerHTML = body;
+  } catch (e) { const kb = document.querySelector('.kp-body'); if (kb) kb.innerHTML = `<p class="kp-lead">${esc(e.message)}</p>`; }
 }
 async function kpMake() {
   const label = document.querySelector('#kp-label')?.value.trim() || 'Save point';

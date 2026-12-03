@@ -1,3 +1,6 @@
+/* Motion: letters always animate, unless the reader turns on "Less motion" in the letter itself. */
+window.dlCalm = () => { try { return localStorage.getItem('unfoldCalm') === '1'; } catch (e) { return false; } };
+document.documentElement.classList.toggle('dl-calm', dlCalm());
 /* Dearloom · Compatibility. Loaded first, so older phones and in-app email
    browsers that lack a few newer features still run everything else. */
 (function () {

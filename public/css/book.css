@@ -166,7 +166,7 @@ body.book-mode>main{max-width:none;padding:0}
 .bk .jr-reply{width:100%;display:flex;flex-direction:column;gap:12px;padding:18px 20px 20px;border-radius:16px;background:rgba(255,250,240,.1);border:1px solid rgba(255,250,240,.24);backdrop-filter:blur(14px);color:var(--chrome)}
 .bk .jr-reply .jr-btn{align-self:flex-end;padding:12px 20px;border-radius:999px;background:linear-gradient(180deg,#f0cb82,#d4a95a);color:#1a120b}
 @media(max-width:600px){.bk-label{max-width:44vw;letter-spacing:.14em}.bk-ribbon{right:10%}.bk-paper{padding-left:30px}}
-@media(prefers-reduced-motion:reduce){.bk-page[class*=" in-"],.bk-page[class*=" out-"]{animation:none!important}}
+@media (prefers-reduced-motion:reduce) and (min-width:100000px){.bk-page[class*=" in-"],.bk-page[class*=" out-"]{animation:none!important}}
 
 .bk-cake{--blow:0}
 .bk-cake .bk-flame path{transform-box:fill-box;transform-origin:50% 100%;scale:calc(1 - var(--blow) * .3) calc(1 - var(--blow) * .45);rotate:calc(var(--blow) * -16deg);transition:scale .08s,rotate .08s}

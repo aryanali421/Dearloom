@@ -66,7 +66,8 @@ const one = async (env, q, p) => (await sql(env, [[q, p]]))[0];
 async function ready(env) {
   if (READY) return;
   await sql(env, SCHEMA.map(q => [q]));
-  try { await one(env, 'ALTER TABLE letters ADD COLUMN meta TEXT'); } catch (e) { /* already there */ }
+  for (const col of ['meta TEXT', 'sent_at REAL', 'opened_at REAL', 'opens INTEGER DEFAULT 0', 'mail_id TEXT']) { try { await one(env, 'ALTER TABLE letters ADD COLUMN ' + col); } catch (e) { /* already there */ } }
+  await one(env, 'CREATE TABLE IF NOT EXISTS media(hash TEXT, n INTEGER, total INTEGER, owner TEXT, data TEXT, PRIMARY KEY(hash, n))');
   READY = true;
 }
 
@@ -89,7 +90,9 @@ function metaOf(d) {
   const scenes = (Array.isArray(d.scenes) ? d.scenes : []).filter(x => x && typeof x === 'object');
   const words = [s(d.intro), s(d.ending), ...scenes.map(x => s(x.title) + ' ' + s(x.body))].join(' ').split(/\s+/).filter(Boolean).length;
   const occ = Array.isArray(d.occasion) ? d.occasion[0] : d.occasion;
-  return {title: s(d.title).slice(0, 300), to: s(d.to).slice(0, 120), from: s(d.from).slice(0, 120), n: scenes.length, words, music: !!d.music, occasion: s(occ), emailScene: s(d.emailScene), pin: s(d.pin), expires: s(d.expires)};
+  const e = d.email && typeof d.email === 'object' ? d.email : {};
+  return {title: s(d.title).slice(0, 300), to: s(d.to).slice(0, 120), from: s(d.from).slice(0, 120), n: scenes.length, words, music: !!d.music, occasion: s(occ), emailScene: s(d.emailScene), pin: s(d.pin), expires: s(d.expires),
+    eSubject: s(e.subject).trim().slice(0, 150), eMsg: s(e.message).trim().slice(0, 1200), eBtn: s(e.button).trim().slice(0, 40), eFrom: s(e.fromName).trim().slice(0, 60)};
 }
 function sceneOf(m) { return EMAIL_SCENES.includes(m.emailScene) ? m.emailScene : (SCENE_BY_OCCASION[m.occasion] || 'candle'); }
 async function metaFor(env, row) {
@@ -107,9 +110,10 @@ function renderEmail(m, url, sender = '', art = null) {
   const title = clean(m.title) || 'A letter for you', to = clean(m.to, 80), frm = clean(m.from, 80);
   const n = m.n || 0, ch = 'chapter' + (n !== 1 ? 's' : ''), mins = Math.max(1, Math.round((m.words || 0) / 170 + (n + 2) * .3)), sound = !!m.music;
   const date = new Date().toLocaleDateString('en-GB', {day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC'}).toUpperCase();
-  const subject = frm ? `${frm} sealed a letter for you ✉` : (to ? `${to}, a letter is waiting for you ✉` : 'A letter is waiting for you ✉');
-  const pre = `${n} ${ch} and a final letter, made just for you. Break the seal when you have a quiet moment.`;
-  const fromName = frm ? `${frm} via Dearloom` : 'Dearloom';
+  const subject = clean(m.eSubject, 150) || (frm ? `${frm} sealed a letter for you ✉` : (to ? `${to}, a letter is waiting for you ✉` : 'A letter is waiting for you ✉'));
+  const pre = clean(m.eMsg, 140) || `${n} ${ch} and a final letter, made just for you. Break the seal when you have a quiet moment.`;
+  const fromName = clean(m.eFrom, 60) || (frm ? `${frm} via Dearloom` : 'Dearloom');
+  const btn = esc(clean(m.eBtn, 40) || 'Break the seal'), note = m.eMsg ? esc(String(m.eMsg).slice(0, 1200)).replace(/\r?\n/g, '<br>') : '';
   const u = esc(url), HAND = "'Caveat','Segoe Script','Bradley Hand','Snell Roundhand',cursive", SERIF = "'Cormorant Garamond',Georgia,'Times New Roman',serif", SANS = 'Helvetica,Arial,sans-serif';
   const stripe = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;border-collapse:collapse"><tr>' + Array(8).fill(['#b8434f', '#fffaf1', '#2f4a7a', '#fffaf1']).flat().map(c => `<td style="height:7px;line-height:7px;font-size:0;background:${c}" bgcolor="${c}">&nbsp;</td>`).join('') + '</tr></table>';
   const senderLine = frm ? `<span style="font-family:${HAND};font-size:24px;letter-spacing:0;text-transform:none;color:#392e29;line-height:1.3">from ${esc(frm)}</span>` : '';
@@ -144,10 +148,10 @@ ${stripe}${hero}
 </td></tr>
 <tr><td align="center" class="px" style="padding:28px 46px 0">
  <div style="font-family:${SERIF};font-style:italic;font-size:30px;line-height:1.2;color:#392e29">${esc(title)}</div>
- <p style="margin:16px 0 0;font-family:Georgia,serif;font-size:17px;line-height:1.7;color:#5b4c42">${who} sealed a little journey for you: ${n} ${ch} of words and memories, and a final letter at the end. Find a quiet moment${soundAsk} and break the seal.</p>
+ <p style="margin:16px 0 0;font-family:Georgia,serif;font-size:17px;line-height:1.7;color:#5b4c42">${note || `${who} sealed a little journey for you: ${n} ${ch} of words and memories, and a final letter at the end. Find a quiet moment${soundAsk} and break the seal.`}</p>
 </td></tr>
 <tr><td align="center" style="padding:32px 34px 10px">
- <table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="#823e48" style="border-radius:999px;background:#823e48"><a href="${u}" style="display:inline-block;padding:17px 36px;font-family:Georgia,serif;font-size:17px;letter-spacing:.5px;color:#fff9ef;border-radius:999px">Break the seal &nbsp;&rarr;</a></td></tr></table>
+ <table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="#823e48" style="border-radius:999px;background:#823e48"><a href="${u}" style="display:inline-block;padding:17px 36px;font-family:Georgia,serif;font-size:17px;letter-spacing:.5px;color:#fff9ef;border-radius:999px">${btn} &nbsp;&rarr;</a></td></tr></table>
 </td></tr>
 <tr><td align="center" style="padding:10px 34px 32px;font-family:${SANS};font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#a08b75">${n} ${ch} &nbsp;·&nbsp; about ${mins} min${soundLine}</td></tr>
 </table>
@@ -178,12 +182,13 @@ async function sendMail(env, to, subject, html, text, fromName, replyTo) {
     if (!r.ok) throw new Error(`Mailjet said: HTTP ${r.status} ${t.slice(0, 300)}`);
     const m = (out.Messages || [{}])[0];
     if (m.Status !== 'success') throw new Error('Mailjet said: ' + JSON.stringify(m.Errors || m).slice(0, 300));
-    return;
+    const mid = m.To?.[0]?.MessageID; return mid ? 'mj:' + mid : '';
   }
   const body = {sender: {name: fromName.slice(0, 70), email: env.SENDER_EMAIL.trim()}, to: [{email: to}], subject, htmlContent: html, textContent: text};
   if (replyTo) body.replyTo = {email: replyTo};
   const r = await fetch(env.BREVO_API_URL || 'https://api.brevo.com/v3/smtp/email', {method: 'POST', headers: {'Content-Type': 'application/json', Accept: 'application/json', 'api-key': env.BREVO_API_KEY.trim()}, body: JSON.stringify(body)});
   if (!r.ok) throw new Error(`Brevo said: HTTP ${r.status} ${(await r.text()).slice(0, 300)}`);
+  try { const j = await r.json(); return j.messageId ? 'bv:' + j.messageId : ''; } catch (e) { return ''; }
 }
 /* Send what's due. Each letter is claimed first ("sending"), so two sweeps can never send it twice.
    A claim older than 15 minutes (a crash mid-send) is picked up again. */
@@ -200,9 +205,9 @@ async function sweep(env) {
       const m = await metaFor(env, r), url = pub(env) + '/letter.html?letter=' + r.id;
       const {html, subject, pre, fromName} = renderEmail(m, url, r.owner, pub(env) + '/email-art/' + sceneOf(m) + '.jpg');
       const text = `${m.from || 'Someone'} sealed a letter for you: ${m.title || 'A letter for you'}\n\n${pre}\n\nOpen it here: ${url}\n`;
-      await sendMail(env, r.recipient, subject, html, text, fromName, r.owner);
-      if (r.repeat_days) await one(env, "UPDATE letters SET status='scheduled',due=?,error='' WHERE id=?", [now() + 86400 * r.repeat_days, r.id]);
-      else await one(env, "UPDATE letters SET status='sent',error='' WHERE id=?", [r.id]);
+      const mid = await sendMail(env, r.recipient, subject, html, text, fromName, r.owner) || '';
+      if (r.repeat_days) await one(env, "UPDATE letters SET status='scheduled',due=?,error='',sent_at=?,mail_id=? WHERE id=?", [now() + 86400 * r.repeat_days, now(), mid, r.id]);
+      else await one(env, "UPDATE letters SET status='sent',error='',sent_at=?,mail_id=? WHERE id=?", [now(), mid, r.id]);
       sent++; console.log('Sent letter', r.id, 'to', r.recipient);
     } catch (e) {
       console.log('Could not send', r.id, e.message);
@@ -241,13 +246,14 @@ async function handle(path, d, auth, env, ctx) {
     return json({token: t, email: e});
   }
   if (path === '/api/open' || path === '/api/reply') {
-    const r = (await one(env, 'SELECT id,status,due,meta,data FROM letters WHERE id=?', [String(d.id || '')])).rows[0];
+    const r = (await one(env, 'SELECT id,owner,status,due,meta,data FROM letters WHERE id=?', [String(d.id || '')])).rows[0];
     need(r && ['published', 'sent', 'scheduled', 'sending'].includes(r.status), 'Letter unavailable');
     need(r.due <= now(), 'This letter is still sealed');
     const m = await metaFor(env, r);
     need(!m.pin || same(m.pin, String(d.pin ?? '')), 'Incorrect access code');
     need(!m.expires || !(Date.parse(m.expires) <= Date.now()), 'Letter expired');
     if (path === '/api/reply') { await one(env, 'INSERT INTO replies(letter,body) VALUES (?,?)', [r.id, String(d.body || '').slice(0, 10000)]); return json({ok: true}); }
+    if (path === '/api/open' && r.owner !== owner) ctx.waitUntil(one(env, 'UPDATE letters SET opened_at=COALESCE(opened_at,?),opens=COALESCE(opens,0)+1 WHERE id=?', [now(), r.id]).catch(() => {}));
     if (!m.pin) return raw(r.data);
     const data = JSON.parse(r.data); delete data.pin; return json(data);
   }
@@ -259,7 +265,7 @@ async function handle(path, d, auth, env, ctx) {
   need(owner, 'Please sign in again.', 401);
   if (path === '/api/logout') { await one(env, 'DELETE FROM sessions WHERE token=?', [auth]); return json({ok: true}); }
   if (path === '/api/list') {
-    const {rows} = await one(env, 'SELECT id,owner,data,recipient,due,status,error,repeat_days FROM letters WHERE owner=? ORDER BY due DESC', [owner]);
+    const {rows} = await one(env, 'SELECT id,owner,data,recipient,due,status,error,repeat_days,sent_at,opened_at,opens,mail_id FROM letters WHERE owner=? ORDER BY due DESC', [owner]);
     return raw('[' + rows.map(r => JSON.stringify({...r, data: undefined}).slice(0, -1) + (Object.keys(r).length > 1 ? ',' : '') + '"data":' + JSON.stringify(r.data) + '}').join(',') + ']');
   }
   if (path === '/api/save') {
@@ -293,6 +299,50 @@ async function handle(path, d, auth, env, ctx) {
     const label = String(d.label || 'Save point').slice(0, 80);
     if (d.data && typeof d.data === 'object') await one(env, 'INSERT INTO versions(letter,at,label,auto,data) VALUES (?,?,?,?,?)', [ident, now(), label, 0, JSON.stringify(d.data)]);
     else await one(env, 'INSERT INTO versions(letter,at,label,auto,data) SELECT ?,?,?,0,data FROM letters WHERE id=?', [ident, now(), label, ident]);
+    return json({ok: true});
+  }
+  if (path === '/api/status') {
+    const r = (await one(env, 'SELECT id,status,due,recipient,error,repeat_days,sent_at,opened_at,opens,mail_id FROM letters WHERE id=? AND owner=?', [String(d.id || ''), owner])).rows[0];
+    need(r, 'Letter not found', 404);
+    let mail = '';
+    if (r.mail_id && String(r.mail_id).startsWith('mj:') && env.MAILJET_API_KEY) {
+      try {
+        const q = await fetch('https://api.mailjet.com/v3/REST/message/' + String(r.mail_id).slice(3), {headers: {Authorization: 'Basic ' + btoa(env.MAILJET_API_KEY.trim() + ':' + env.MAILJET_SECRET_KEY.trim())}});
+        if (q.ok) mail = String((await q.json()).Data?.[0]?.Status || '');
+      } catch (e) {}
+    }
+    return json({...r, mail_id: undefined, mail});
+  }
+  if (path === '/api/delete') {
+    const ident = String(d.id || ''), r = (await one(env, 'SELECT id FROM letters WHERE id=? AND owner=?', [ident, owner])).rows[0];
+    need(r, 'Letter not found', 404);
+    await sql(env, [['DELETE FROM versions WHERE letter=?', [ident]], ['DELETE FROM replies WHERE letter=?', [ident]], ['DELETE FROM letters WHERE id=? AND owner=?', [ident, owner]]]);
+    /* Photos no other letter of yours uses are removed too. */
+    ctx.waitUntil((async () => {
+      const left = (await one(env, 'SELECT data FROM letters WHERE owner=?', [owner])).rows.map(x => x.data).join(' ');
+      const mine = (await one(env, 'SELECT DISTINCT hash FROM media WHERE owner=?', [owner])).rows.map(x => x.hash);
+      const unused = mine.filter(h => !left.includes(h));
+      for (let i = 0; i < unused.length; i += 20) { const part = unused.slice(i, i + 20); await one(env, `DELETE FROM media WHERE owner=? AND hash IN (${part.map(() => '?').join(',')})`, [owner, ...part]); }
+    })().catch(e => console.log('Media clean-up', e.message)));
+    return json({ok: true});
+  }
+  if (path === '/api/duplicate') {
+    const r = (await one(env, 'SELECT data,meta FROM letters WHERE id=? AND owner=?', [String(d.id || ''), owner])).rows[0];
+    need(r, 'Letter not found', 404);
+    const ident = token(24);
+    await one(env, "INSERT INTO letters(id,owner,data,recipient,due,status,error,repeat_days,meta) VALUES (?,?,?,'',?,'draft','',0,?)", [ident, owner, r.data, now(), r.meta]);
+    return json({id: ident});
+  }
+  if (path === '/api/delete') {
+    const ident = String(d.id || '');
+    need((await one(env, 'SELECT id FROM letters WHERE id=? AND owner=?', [ident, owner])).rows[0], 'Letter not found', 404);
+    await sql(env, [['DELETE FROM versions WHERE letter=?', [ident]], ['DELETE FROM replies WHERE letter=?', [ident]], ['DELETE FROM letters WHERE id=? AND owner=?', [ident, owner]]]);
+    return json({ok: true});
+  }
+  if (path === '/api/delete') {
+    const ident = String(d.id || '');
+    need((await one(env, 'SELECT id FROM letters WHERE id=? AND owner=?', [ident, owner])).rows[0], 'Letter not found', 404);
+    await sql(env, [['DELETE FROM versions WHERE letter=?', [ident]], ['DELETE FROM replies WHERE letter=?', [ident]], ['DELETE FROM letters WHERE id=? AND owner=?', [ident, owner]]]);
     return json({ok: true});
   }
   if (['/api/cancel', '/api/retry', '/api/replies'].includes(path)) {
@@ -343,6 +393,26 @@ export default {
         try { await ready(env); if (path === '/api/tick') sent = await sweep(env); } catch (e) { database = 'not connected: ' + e.message; }
         return json({ok: true, sent, database, email: mailReady(env) || 'ready', host: 'cloudflare'});
       }
+      const mm = path.match(/^\/api\/m\/([a-f0-9]{64})\/(\d{1,3})$/);
+      if (mm && request.method === 'GET') {
+        await ready(env);
+        const r = (await one(env, 'SELECT data FROM media WHERE hash=? AND n=?', [mm[1], +mm[2]])).rows[0];
+        if (!r) return json({error: 'Not found'}, 404);
+        return new Response(r.data, {headers: {'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff'}});
+      }
+      const mu = path.match(/^\/api\/media\/([a-f0-9]{64})\/(\d{1,3})\/(\d{1,3})$/);
+      if (mu && request.method === 'POST') {
+        await ready(env);
+        const auth = request.headers.get('Authorization') || '', s = auth && (await one(env, 'SELECT email FROM sessions WHERE token=?', [auth])).rows[0];
+        need(s, 'Please sign in again.', 401);
+        const n = +mu[2], total = +mu[3]; need(total >= 1 && total <= 200 && n < total, 'Bad piece');
+        const body = await request.text(); need(body.length <= 600000, 'Piece too large', 413);
+        need(n > 0 || /^data:(image|audio|video)\/[\w.+-]+;base64,/.test(body), 'Only photos, audio and video');
+        await one(env, 'INSERT OR IGNORE INTO media(hash,n,total,owner,data) VALUES (?,?,?,?,?)', [mu[1], n, total, s.email, body]);
+        return json({ok: true});
+      }
+      const mh = path.match(/^\/api\/media\/([a-f0-9]{64})$/);
+      if (mh && request.method === 'GET') { await ready(env); const r = (await one(env, 'SELECT COUNT(*) AS c, MAX(total) AS t FROM media WHERE hash=?', [mh[1]])).rows[0]; return json({have: r.c, total: r.t || 0}); }
       if (path.startsWith('/api/')) {
         need(request.method === 'POST', 'Use POST', 405);
         const len = Number(request.headers.get('Content-Length') || 0); need(len <= 25e6, 'Request too large', 413);

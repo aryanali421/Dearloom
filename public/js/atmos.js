@@ -53,7 +53,7 @@ function ambStart(type, vol = .3) {
   try {
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     const ctx = AMB.ctx = new C(), out = AMB.out = ctx.createGain(); ctx.resume?.().catch(() => {}); out.gain.value = 0; out.connect(ctx.destination);
-    out.gain.linearRampToValueAtTime(AMB.muted ? 0 : vol, ctx.currentTime + 2.5);
+    out.gain.linearRampToValueAtTime(AMB.muted ? 0 : ambLevel(vol), ctx.currentTime + 2.5);
     const keep = (...n) => AMB.nodes.push(...n), every = (fn, a, b) => { const t = () => { fn(); AMB.timers.push(setTimeout(t, a + Math.random() * (b - a))); }; t(); };
     if (type === 'rain') { const n = ambNoise(ctx), f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = .5; const g = ctx.createGain(); g.gain.value = 1.5; n.connect(f).connect(g).connect(out); n.start(); keep(n, f, g);
       const h = ambNoise(ctx), hf = ctx.createBiquadFilter(); hf.type = 'highpass'; hf.frequency.value = 5000; const hg = ctx.createGain(); hg.gain.value = .25; h.connect(hf).connect(hg).connect(out); h.start(); keep(h, hf, hg); }
@@ -75,7 +75,11 @@ function ambStop() {
   AMB.nodes.forEach(n => { try { n.stop?.(); } catch (e) {} try { n.disconnect(); } catch (e) {} }); AMB.nodes = [];
   try { AMB.ctx?.close(); } catch (e) {} AMB.ctx = null; AMB.out = null; AMB.on = null;
 }
-function ambMute(m) { AMB.muted = m; if (AMB.out && AMB.ctx) AMB.out.gain.linearRampToValueAtTime(m ? 0 : (viewData?.ambientVol ?? .5), AMB.ctx.currentTime + .4); }
+/* Ambience sits well under the words and the song: about 40% of the slider
+   value on its own, and a little lower again while a song is playing. */
+function ambLevel(vol) { const v = Number(vol ?? .5) * .4; return typeof musicActive === 'function' && musicActive() ? v * .6 : v; }
+function ambMute(m) { AMB.muted = m; if (AMB.out && AMB.ctx) AMB.out.gain.linearRampToValueAtTime(m ? 0 : ambLevel(viewData?.ambientVol ?? .5), AMB.ctx.currentTime + .4); }
+function ambDuck() { if (AMB.out && AMB.ctx && !AMB.muted) { const t = AMB.ctx.currentTime; AMB.out.gain.cancelScheduledValues(t); AMB.out.gain.setValueAtTime(AMB.out.gain.value, t); AMB.out.gain.linearRampToValueAtTime(ambLevel(viewData?.ambientVol ?? .5), t + 1.2); } }
 {
   const s0 = startMusic; startMusic = function () { const r = s0.apply(this, arguments); if (!AMB.on && viewData && document.querySelector('#jr')) ambStart(ambChoice(viewData), viewData.ambientVol ?? .5); return r; };
   const s1 = stopMusic; stopMusic = function () { ambStop(); return s1.apply(this, arguments); };

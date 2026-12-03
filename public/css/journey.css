@@ -386,3 +386,16 @@ html.dl-calm .jr-sheet:not(.in){opacity:1}
 .jr-collage .jr-polaroid{width:100%;margin:0;padding:8px 8px 28px}
 .jr-collage .jr-polaroid:nth-child(odd){rotate:-3deg}.jr-collage .jr-polaroid:nth-child(even){rotate:2.5deg;margin-top:14px}
 .jr-collage .jr-polaroid img{aspect-ratio:1;max-height:none}
+/* Stickers on phones: smaller, hanging off the corners like real stamps,
+   and the words keep a little clear space beneath them. */
+@media(max-width:600px){
+  .jr-decor{scale:.68}
+  .jr-decor-lt{transform-origin:0 0;translate:-6% -8%}
+  .jr-decor-rt{transform-origin:100% 0;translate:6% -8%}
+  .jr-decor-lb{transform-origin:0 100%;translate:-6% 8%}
+  .jr-decor-rb{transform-origin:100% 100%;translate:6% 8%}
+  .jr-decor-m{display:none}
+  .jr-paper:has(> .jr-decor-lt,> .jr-decor-rt){padding-top:calc(clamp(26px,7vw,44px) + 22px)}
+  .jr-paper:has(> .jr-decor-lb,> .jr-decor-rb){padding-bottom:calc(clamp(26px,7vw,44px) + 24px)}
+  .jr-sheet{margin-inline:auto;width:min(640px,calc(100% - 30px))}
+}

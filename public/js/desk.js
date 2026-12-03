@@ -386,7 +386,7 @@ function dkInput(e) {
   else if (f === 'secret') draft.scenes[i].secret = v;
   else if (f === 'para') draft.endingMore[i].text = v;
   else if (f === 'ink') { draft.ink = v; mkTouch('ink'); }
-  else if (f === 'ambVol') { draft.ambientVol = +v; if (AMB.out) AMB.out.gain.value = +v; }
+  else if (f === 'ambVol') { draft.ambientVol = +v; if (AMB.out) AMB.out.gain.value = ambLevel(+v); }
   else if (f === 'email') { DK.email = v.trim(); return; }
   else if (f === 'due') { DK.due = v; return; }
   else if (f === 'repeat') { DK.repeat = v; return; }

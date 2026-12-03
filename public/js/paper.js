@@ -31,7 +31,7 @@ function psCtx() {
   if (PS.ctx.state === 'suspended') PS.ctx.resume().catch(() => {});
   return PS.ctx;
 }
-['pointerdown', 'keydown', 'touchstart'].forEach(ev => addEventListener(ev, () => { if (PS.ctx?.state === 'suspended') PS.ctx.resume().catch(() => {}); }, {passive: true, capture: true}));
+
 const psR = (a, b) => a + Math.random() * (b - a);
 
 /* One filtered noise grain. */
@@ -83,12 +83,71 @@ function psOn(where) {
   return true;
 }
 
-/* ---------- In the letter ---------- */
-{ const o0 = jrOpen; jrOpen = function () { const was = JR.pos === -2 && !JR.busy; const r = o0.apply(this, arguments); if (was) paperSound('seal'); return r; }; }
-{ const b0 = bkOpened; bkOpened = function () { const first = !BK.opened; const r = b0.apply(this, arguments); if (first) paperSound('slide'); return r; }; }
-{ const g0 = jrGo; jrGo = function (n) { const ok = !JR.busy && JR.pos !== -2 && n !== JR.pos && n >= -1 && n <= jrN(); const r = g0.apply(this, arguments); if (ok) paperSound('turn'); return r; }; }
-{ const p0 = jrPaint; jrPaint = function (pos) { const r = p0.apply(this, arguments); if (pos >= -1) setTimeout(() => paperSound(pos === jrN() ? 'finale' : 'unfold'), dlCalm() ? 0 : 160); return r; }; }
-document.addEventListener('click', e => { if (e.target.closest('.jr-note')) paperSound('note'); }, true);
+/* ---------- In the letter ----------
+   Each sound starts from the animation it belongs to, so it lands exactly
+   when the paper moves on screen, on fast phones and slow ones alike. */
+const PS_T = { /* seconds from the start of each animation, from journey.css */
+  creaseLow: .62, creaseHigh: 1.24, settle: 1.66, /* jr-unfold 1.75s: bottom third opens 28–50%, top third 64–84% */
+  flap: .38, slide: 1.1                         /* jrOpen: envelope opens at 380 ms, letter rises at 1100 ms */
+};
+/* Page exits: the default one and each world's own (worlds.css). */
+const PS_EXITS = new Set(['jr-out-f', 'jr-out-b', 'wd-place', 'wd-rise', 'wd-drift', 'wd-fade', 'wd-slip']);
+function psAt(delay, fn) { const c = psCtx(); if (!c) return; try { fn(c.currentTime + Math.max(0, delay)); } catch (e) {} }
+function psLevel(where) { return (where === 'desk' ? .45 : .8); }
+PS_SOUNDS.crease = (t, v) => { psSwish(t, .26, .32 * v, 1000, 2500); psCrinkle(t + .05, 10, .16, .62 * v, 1.05); };
+PS_SOUNDS.settle = (t, v) => { psCrinkle(t, 5, .12, .28 * v, .9); psGrain(t + .02, {dur: .08, freq: 300, type: 'lowpass', q: .5, gain: .18 * v, hp: 60}); };
+PS_SOUNDS.turnOut = (t, v) => { /* the page eases out and moves fastest at the end of its 0.85 s */
+  psGrain(t + .08, {dur: .78, freq: 650, sweep: 5.2, q: .7, gain: .5 * v, attack: .5, hp: 300});
+  psCrinkle(t + .32, 14, .46, .55 * v);
+};
+PS_SOUNDS.flap = (t, v) => { psSwish(t, .3, .3 * v, 800, 1900); psCrinkle(t + .06, 5, .12, .35 * v, .8); };
+PS_SOUNDS.crack = (t, v) => {
+  psGrain(t, {dur: .03, freq: 1800, q: 3, gain: .9 * v, attack: .001, hp: 200});
+  psGrain(t + .012, {dur: .07, freq: 650, type: 'lowpass', q: .6, gain: .5 * v, hp: 90});
+  psCrinkle(t + .03, 6, .08, .45 * v, .7);
+};
+function psPlay(kind, delay = 0, where) { if (!psOn(where)) return; psAt(delay, t => PS_SOUNDS[kind](t, psLevel(where))); }
+
+/* Seal: crack on the tap, the flap as the envelope opens, the slide as the letter rises. */
+{ const o0 = jrOpen; jrOpen = function () { const was = JR.pos === -2 && !JR.busy; const r = o0.apply(this, arguments);
+  if (was) { psPlay('crack'); if (!dlCalm()) { psPlay('flap', PS_T.flap); psPlay('slide', PS_T.slide); } } return r; }; }
+/* Other openings: the letter slides out as the moment fades away. */
+{ const b0 = bkOpened; bkOpened = function () { const first = !BK.opened; const r = b0.apply(this, arguments); if (first) psPlay('slide', dlCalm() ? 0 : .85); return r; }; }
+/* Unfolding and turning follow the CSS animations themselves. */
+document.addEventListener('animationstart', e => {
+  const n = e.animationName, el = e.target;
+  if (!el.closest?.('#jr') || el.closest('.dk,.dk-pv,.mk-real')) return;
+  if (n === 'jr-unfold' && el.classList?.contains('jr-paper')) {
+    const last = typeof JR !== 'undefined' && JR.pos === jrN();
+    psPlay('crease', PS_T.creaseLow); psPlay('crease', PS_T.creaseHigh); psPlay('settle', PS_T.settle);
+    if (last) psAt(PS_T.settle + .2, t => psOn() && psCrinkle(t, 10, .5, .22, 1.2));
+  } else if (PS_EXITS.has(n) && el.classList?.contains('jr-scene')) psPlay('turnOut');
+}, true);
+/* With less motion there are no animations: one soft sound as the page appears. */
+{ const p0 = jrPaint; jrPaint = function (pos) { const r = p0.apply(this, arguments); if (pos >= -1 && dlCalm()) psPlay('note'); return r; }; }
+document.addEventListener('click', e => { if (e.target.closest('.jr-note')) psPlay('note'); }, true);
+
+/* ---------- Sound that actually starts on phones ----------
+   Phones only let sound begin from a tap, and only when the finger lifts.
+   Openings like the candles and the ribbon start the letter after their
+   animation, which is too late, so the song never began. Now the first tap
+   anywhere in the letter starts the song, and every tap wakes any sound
+   the phone paused. A song that couldn't start tries again on the next tap,
+   unless the reader muted it on purpose. */
+const MU = {userMuted: false, tries: 0};
+{ const t0 = toggleMusic; toggleMusic = function () { const r = t0.apply(this, arguments); MU.userMuted = !!musicMuted; return r; }; }
+{ const pv0 = preview; preview = function () { MU.userMuted = false; MU.tries = 0; return pv0.apply(this, arguments); }; }
+function dlWake(e) {
+  for (const c of [typeof audioCtx !== 'undefined' && audioCtx, typeof AMB !== 'undefined' && AMB.ctx, PS.ctx]) if (c && c.state === 'suspended') c.resume().catch(() => {});
+  if (!document.querySelector('#jr') || !viewData?.music || MU.userMuted || MU.tries > 3) return;
+  if (e?.target?.closest?.('.music-toggle,.amb-btn,.ps-btn,.jr-top a,[onclick*="jrExit"],[onclick*="home("]')) return;
+  if (typeof musicActive === 'function' && !musicActive()) {
+    MU.tries++; musicMuted = false; startMusic(); try { updateMusicButton(); } catch (x) {}
+    setTimeout(() => { if (musicActive()) MU.tries = 0; if (typeof ambDuck === 'function') ambDuck(); }, 400);
+  }
+}
+['touchend', 'click', 'keydown', 'pointerup'].forEach(ev => addEventListener(ev, dlWake, {capture: true, passive: true}));
+{ const s0 = startMusic; startMusic = function () { const r = s0.apply(this, arguments); setTimeout(() => { if (typeof ambDuck === 'function') ambDuck(); }, 300); return r; }; }
 
 /* ---------- At the desk ---------- */
 document.addEventListener('click', e => {

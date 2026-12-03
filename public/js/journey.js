@@ -350,7 +350,7 @@ function jrPaint(pos) {
     } else inner = `${kick}<h1 class="jr-title">${jrInk(s.title || '', c)}</h1>${jrMedia(s, c).replace('jr-polaroid', L === 'photo' ? 'jr-polaroid big' : 'jr-polaroid')}<div class="jr-body">${rtOr(s.bodyHtml, s.body, c)}</div>`;
   }
 
-  if (!isCanvas && typeof stkDecor === 'function') inner += stkDecor(d, pos).map(s => `<div class="jr-decor rv jr-stamp" style="left:${s.x}%;${s.top != null ? 'top:' + s.top + '%' : 'bottom:' + s.bottom + '%'};width:${s.w}%;aspect-ratio:${STK[s.art].ratio};rotate:${s.rot}deg;--i:${c.i += 3}">${stkSVG(s.art)}</div>`).join('');
+  if (!isCanvas && typeof stkDecor === 'function') inner += stkDecor(d, pos).map(s => `<div class="jr-decor rv jr-stamp jr-decor-${s.top != null && s.top > 10 ? 'm' : (s.x < 50 ? 'l' : 'r') + (s.top != null ? 't' : 'b')}" style="left:${s.x}%;${s.top != null ? 'top:' + s.top + '%' : 'bottom:' + s.bottom + '%'};width:${s.w}%;aspect-ratio:${STK[s.art].ratio};rotate:${s.rot}deg;--i:${c.i += 3}">${stkSVG(s.art)}</div>`).join('');
   let extras = '';
   if (s?.secret) extras += `<div class="jr-secret"><button class="jr-note" aria-expanded="false" onclick="const o=this.parentElement.classList.toggle('open');this.setAttribute('aria-expanded',o)"><span class="jr-hand">a little secret</span> ✉</button><div class="jr-note-open"><p class="jr-hand">${esc(s.secret)}</p></div></div>`;
   const ch = String(s?.choices || '').split(',').map(Number).filter(n => n >= 1 && n <= N && n !== pos + 1);

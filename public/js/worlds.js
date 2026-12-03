@@ -7,17 +7,18 @@
    ================================================================== */
 
 const WORLDS = {
-  book:    {name: 'Book by candlelight', blurb: 'Pages turn in an old book, with your chosen opening moment'},
-  day:     {name: 'Journey through a day', blurb: 'Dawn to dusk over the hills, a lantern lit for every chapter'},
+  book:    {name: 'By candlelight', blurb: 'A letter unfolds along a candlelit mantelpiece, a candle lit for every chapter'},
+  day:     {name: 'Journey through a day', blurb: 'The original: dawn to dusk over the hills, a lantern lit for every chapter'},
   seasons: {name: 'Seasons through a year', blurb: 'Spring blossom, summer light, autumn leaves, winter snow'},
   stars:   {name: 'Night sky atlas', blurb: 'A constellation draws itself, one star per chapter'},
-  seaside: {name: 'Seaside walk', blurb: 'Along the shore from morning tide to sunset'},
-  train:   {name: 'Train window', blurb: 'The countryside rolls past a carriage window'},
-  cafe:    {name: 'Rainy café window', blurb: 'Rain on the glass and the city lights coming on'},
-  cinema:  {name: 'Old cinema reel', blurb: 'Flickering film, a new reel for every chapter'}
+  seaside: {name: 'Seaside walk', blurb: 'Along the shore from morning tide to sunset, gulls overhead'},
+  lofi:    {name: 'Lo-fi Japan', blurb: 'A cosy window over a sleepy Japanese town, sakura, lanterns and soft rain'}
 };
+/* Worlds that were retired: old letters open in the nearest one. */
+const WD_RETIRED = {train: 'day', cafe: 'lofi', cinema: 'book'};
 const WD = {w: 'day'};
-const worldOf = d => WORLDS[d?.world] ? d.world : d?.readerStyle === 'journey' ? 'day' : 'book';
+const worldOf = d => WORLDS[d?.world] ? d.world : WD_RETIRED[d?.world] || (d?.readerStyle === 'journey' ? 'day' : 'book');
+/* Every world, candlelight included, reads as a letter that unfolds: no page turning. */
 
 /* ---------- Light for each world ---------- */
 const WD_PAL = {
@@ -38,6 +39,12 @@ const WD_PAL = {
   rain1:   {sky1: '#6b7a8a', sky2: '#b9c4cc', far: '#7d8a96', mid: '#56636f', near: '#2c3440', glow: '#ffe2b0', night: .15},
   rain2:   {sky1: '#4a5668', sky2: '#9aa2b0', far: '#5e6878', mid: '#3e4858', near: '#222a36', glow: '#ffd89a', night: .35},
   rain3:   {sky1: '#262c40', sky2: '#6e6476', far: '#3a4054', mid: '#262c3e', near: '#141924', glow: '#ffcf8a', night: .7},
+  cdl1:    {sky1: '#120b07', sky2: '#3a2414', far: '#24160d', mid: '#3a2516', near: '#1a100a', glow: '#ffc874', night: .55},
+  cdl2:    {sky1: '#150c08', sky2: '#4a2a18', far: '#28180e', mid: '#422a18', near: '#1c110a', glow: '#ffd08a', night: .5},
+  cdl3:    {sky1: '#0e0806', sky2: '#2e1a10', far: '#1e120a', mid: '#341f12', near: '#150c07', glow: '#ffbd6a', night: .65},
+  lofi1:   {sky1: '#3a2c66', sky2: '#f2a0b4', far: '#6a5a8e', mid: '#3e315f', near: '#221a3c', glow: '#ffd8e4', night: .35},
+  lofi2:   {sky1: '#211a46', sky2: '#a2628e', far: '#46396e', mid: '#2c2450', near: '#17122e', glow: '#ffc2d4', night: .62},
+  lofi3:   {sky1: '#120f2c', sky2: '#4e3670', far: '#2e2752', mid: '#1f1a3c', near: '#100c22', glow: '#ffb0c6', night: .85},
   film1:   {sky1: '#120c08', sky2: '#4a3524', far: '#2a1e14', mid: '#1e150e', near: '#120c08', glow: '#fff0d0', night: .3},
   film2:   {sky1: '#0e0a07', sky2: '#5a4030', far: '#2a1e14', mid: '#1e150e', near: '#120c08', glow: '#ffe6c0', night: .3}
 };
@@ -72,10 +79,21 @@ const WD_ENGINE = {
     return {pal: wdArc([['sdawn', 0], ['smorn', .3], ['sgold', .68], ['ssun', 1]], pos, N).pal, mode: 'gulls'};
   }},
   train: {pal: null, plane: false},
+  book: {pal(pos, N) {
+    if (pos < 0) return {pal: {...WD_PAL.cdl3}, mode: 'dust'};
+    if (pos >= N) return {pal: {...WD_PAL.cdl2, glow: '#ffd89a'}, mode: 'fireflies'};
+    return {pal: wdArc([['cdl1', 0], ['cdl2', .5], ['cdl3', 1]], pos, N).pal, mode: 'dust'};
+  }, label: null, plane: false},
   cafe: {pal(pos, N) {
     if (pos < 0) return {pal: {...WD_PAL.rain3}, mode: 'rain'};
     if (pos >= N) return {pal: {...WD_PAL.rain3, night: .85}, mode: 'rain'};
     return {pal: wdArc([['rain1', 0], ['rain2', .5], ['rain3', 1]], pos, N).pal, mode: 'rain'};
+  }, plane: false},
+  lofi: {pal(pos, N) {
+    if (pos < 0) return {pal: {...WD_PAL.lofi2}, mode: 'petals'};
+    if (pos >= N) return {pal: {...WD_PAL.lofi3}, mode: 'rain'};
+    const {pal, u} = wdArc([['lofi1', 0], ['lofi2', .55], ['lofi3', 1]], pos, N);
+    return {pal, mode: u > .7 ? 'rain' : 'petals'};
   }, plane: false},
   cinema: {pal(pos) { return {pal: {...(pos % 2 ? WD_PAL.film2 : WD_PAL.film1)}, mode: 'dust'}; }, label: pos => 'Reel ' + (pos + 1), plane: false}
 };
@@ -123,7 +141,45 @@ const WD_ART = {
     for (let x = 10; x < w; x += 46 + rand() * 110) if (rand() < .6) { const sz = 18 + rand() * 26, y = r.yAt(x) + 3; s += `<g class="tree"><rect x="${r1(x - 1.5)}" y="${r1(y - sz * .5)}" width="3" height="${r1(sz * .5)}"/><circle class="crown" cx="${r1(x)}" cy="${r1(y - sz * .62)}" r="${r1(sz * .34)}"/><circle class="crown" cx="${r1(x - sz * .2)}" cy="${r1(y - sz * .45)}" r="${r1(sz * .25)}"/><circle class="crown" cx="${r1(x + sz * .2)}" cy="${r1(y - sz * .47)}" r="${r1(sz * .26)}"/></g>`; }
     return s + wdLamps(r, c, W, step, N);
   },
-  cinema() { return ''; }
+  cinema() { return ''; },
+  lofi(name, c, W, step, N, rand) {
+    const {w, h} = c;
+    if (name === 'far') {
+      let s = '';
+      for (let fx = W * .7 + rand() * 300; fx < w; fx += 1800 + rand() * 900) s += `<g class="fuji"><path d="M${r1(fx - 260)} ${h}L${r1(fx - 40)} ${r1(h * .2)}Q${r1(fx)} ${r1(h * .14)} ${r1(fx + 40)} ${r1(h * .2)}L${r1(fx + 260)} ${h}Z"/><path class="cap" d="M${r1(fx - 40)} ${r1(h * .2)}Q${r1(fx)} ${r1(h * .14)} ${r1(fx + 40)} ${r1(h * .2)}L${r1(fx + 72)} ${r1(h * .33)}l-22 -8l-18 12l-16 -12l-16 12l-18 -12l-22 8Z"/></g>`;
+      for (let x = 0; x < w;) { const bw = 30 + rand() * 60, bh = h * (.12 + rand() * .3); s += `<rect class="city" x="${r1(x)}" y="${r1(h - bh)}" width="${r1(bw)}" height="${r1(bh + 2)}"/>`; for (let wy = h - bh + 8; wy < h - 6; wy += 12) for (let wx = x + 5; wx < x + bw - 6; wx += 10) if (rand() < .3) s += `<rect class="win" x="${r1(wx)}" y="${r1(wy)}" width="4" height="5"/>`; x += bw + 3 + rand() * 8; }
+      return s;
+    }
+    if (name === 'mid') {
+      let s = '', wire = '';
+      const top = y => h - y;
+      for (let x = 0; x < w;) { const bw = 120 + rand() * 120, bh = h * (.32 + rand() * .22), y = top(bh);
+        s += `<g class="house"><rect x="${r1(x + 8)}" y="${r1(y)}" width="${r1(bw - 16)}" height="${r1(bh + 2)}"/><path class="roof" d="M${r1(x - 10)} ${r1(y + 4)}Q${r1(x + bw / 2)} ${r1(y - 20)} ${r1(x + bw + 10)} ${r1(y + 4)}L${r1(x + bw - 6)} ${r1(y - 12)}Q${r1(x + bw / 2)} ${r1(y - 34)} ${r1(x + 6)} ${r1(y - 12)}Z"/>${rand() < .7 ? `<rect class="win" x="${r1(x + bw * .3)}" y="${r1(y + bh * .3)}" width="${r1(bw * .22)}" height="${r1(bh * .22)}"/>` : ''}${rand() < .35 ? `<rect class="vend" x="${r1(x + bw - 34)}" y="${r1(h - 46)}" width="20" height="44" rx="2"/>` : ''}</g>`;
+        x += bw + 10 + rand() * 40; }
+      for (let x = 60; x < w; x += 220) { s += `<rect class="pole" x="${r1(x)}" y="${r1(h * .1)}" width="4" height="${r1(h * .9 + 2)}"/><rect class="pole" x="${r1(x - 14)}" y="${r1(h * .14)}" width="32" height="3"/>`; wire += `${x === 60 ? 'M' : ''}${r1(x + 2)} ${r1(h * .15)}${x + 220 < w ? `Q${r1(x + 112)} ${r1(h * .24)} ` : ''}`; }
+      for (let x = 500 + rand() * 600; x < w; x += 1400 + rand() * 1200) s += `<g class="torii"><rect x="${r1(x)}" y="${r1(h * .3)}" width="8" height="${r1(h * .7 + 2)}"/><rect x="${r1(x + 70)}" y="${r1(h * .3)}" width="8" height="${r1(h * .7 + 2)}"/><path d="M${r1(x - 18)} ${r1(h * .28)}Q${r1(x + 39)} ${r1(h * .22)} ${r1(x + 96)} ${r1(h * .28)}l2 -9Q${r1(x + 39)} ${r1(h * .13)} ${r1(x - 20)} ${r1(h * .19)}Z"/><rect x="${r1(x - 6)}" y="${r1(h * .36)}" width="90" height="6"/></g>`;
+      const off = Math.min(W * .34, 470);
+      for (let st = 0; st <= N + 1; st++) { const x = W / 2 + st * step * c.f + off, y = h * .46;
+        s += `<g class="jr-lamp chochin" data-s="${st}"><circle class="glow" fill="url(#jrGlow)" cx="${r1(x)}" cy="${r1(y)}" r="40"/><path class="post" d="M${r1(x)} ${r1(y - 30)}v10"/><rect class="bulb" x="${r1(x - 9)}" y="${r1(y - 20)}" width="18" height="26" rx="8"/><path class="band" d="M${r1(x - 7)} ${r1(y - 18)}h14M${r1(x - 7)} ${r1(y + 4)}h14"/></g>`; }
+      return `<defs><radialGradient id="jrGlow"><stop offset="0" style="stop-color:var(--glow);stop-opacity:.9"/><stop offset=".35" style="stop-color:var(--glow);stop-opacity:.32"/><stop offset="1" style="stop-color:var(--glow);stop-opacity:0"/></radialGradient></defs>${s}<path class="wire" d="${wire}"/>`;
+    }
+    let s = `<rect x="0" y="${r1(h * .62)}" width="${w}" height="${r1(h * .38 + 2)}"/>`;
+    for (let x = 80 + rand() * 200; x < w; x += 260 + rand() * 380) { const sz = 40 + rand() * 40, y = h * .64; s += `<g class="sakura"><path class="trunk" d="M${r1(x)} ${r1(y)}q-4 ${r1(-sz * .6)} 6 ${r1(-sz)}"/>${[0, 1, 2, 3, 4].map(k => `<circle class="bloom" cx="${r1(x + 6 + Math.cos(k * 1.3) * sz * .42)}" cy="${r1(y - sz - Math.sin(k * 1.3) * sz * .28)}" r="${r1(sz * (.26 + rand() * .12))}"/>`).join('')}</g>`; }
+    return s;
+  },
+  book(name, c, W, step, N, rand) {
+    const {w, h} = c;
+    if (name === 'far') { let s = ''; for (let x = 0; x < w;) { const sw = 160 + rand() * 120, top = h * (.18 + rand() * .1); s += `<rect class="shelf" x="${r1(x)}" y="${r1(top)}" width="${r1(sw)}" height="${r1(h - top + 2)}"/>`; for (let row = 0; row < 3; row++) { const y0 = top + 14 + row * (h - top) / 3.2, bh = (h - top) / 3.2 - 18; let bx = x + 10; while (bx < x + sw - 14) { const bw = 7 + rand() * 9, hh = bh * (.7 + rand() * .3); s += `<rect class="spine s${Math.floor(rand() * 4)}" x="${r1(bx)}" y="${r1(y0 + bh - hh)}" width="${r1(bw)}" height="${r1(hh)}"/>`; bx += bw + 1.5; } } x += sw + 26; } return s; }
+    if (name === 'mid') {
+      const y = Math.round(h * .62); let s = `<rect class="mantel" x="0" y="${y}" width="${w}" height="${h - y + 2}"/><rect class="mantel-lip" x="0" y="${y - 6}" width="${w}" height="8"/>`;
+      const off = Math.min(W * .34, 470);
+      for (let st = 0; st <= N + 1; st++) { const x = W / 2 + st * step * c.f + off, ch = 34 + (st * 13) % 22;
+        s += `<g class="jr-lamp candle" data-s="${st}"><circle class="glow" fill="url(#jrGlow)" cx="${r1(x)}" cy="${r1(y - ch - 14)}" r="46"/><rect class="wax" x="${r1(x - 6)}" y="${r1(y - ch)}" width="12" height="${ch}" rx="2"/><path class="post" d="M${r1(x)} ${r1(y - ch)}v-5"/><path class="bulb flame" d="M${r1(x)} ${r1(y - ch - 22)}c5 6 5 11 0 15c-5-4-5-9 0-15z"/></g>`; }
+      for (let x = 120 + rand() * 200; x < w; x += 380 + rand() * 500) { const k = rand(); s += k < .4 ? `<g class="prop"><rect x="${r1(x)}" y="${y - 22}" width="40" height="22" rx="2"/><rect x="${r1(x + 4)}" y="${y - 30}" width="34" height="8" rx="2"/></g>` : k < .7 ? `<g class="prop"><path d="M${r1(x)} ${y}l6-30h16l6 30z"/><path class="sprig" d="M${r1(x + 14)} ${y - 30}c-8-18 2-30 10-36M${r1(x + 14)} ${y - 30}c6-14 16-20 20-22"/></g>` : `<g class="prop"><rect x="${r1(x)}" y="${y - 46}" width="34" height="46" rx="3"/><rect class="frame-in" x="${r1(x + 5)}" y="${y - 41}" width="24" height="30"/></g>`; }
+      return `<defs><radialGradient id="jrGlow"><stop offset="0" style="stop-color:var(--glow);stop-opacity:.9"/><stop offset=".35" style="stop-color:var(--glow);stop-opacity:.32"/><stop offset="1" style="stop-color:var(--glow);stop-opacity:0"/></radialGradient></defs>` + s;
+    }
+    return `<rect x="0" y="${r1(h * .7)}" width="${w}" height="${r1(h * .3 + 2)}"/>`;
+  }
 };
 
 /* ---------- Weather: snow, leaves, gulls and starlight ---------- */
@@ -176,7 +232,7 @@ function wdDraw(c, mode, m, alpha, t, dt, W, H, still) {
   };
   const p0 = preview;
   preview = function (d, ...rest) {
-    if (d && typeof d === 'object') { WD.w = worldOf(d); d = {...d, readerStyle: WD.w === 'book' ? 'book' : 'journey'}; }
+    if (d && typeof d === 'object') { WD.w = worldOf(d); d = {...d, readerStyle: 'journey'}; }
     return p0.call(this, d, ...rest);
   };
 }
@@ -184,6 +240,8 @@ function wdOverlay(w) {
   if (w === 'train') return `<div class="wd-frame wd-train" aria-hidden="true"><i class="pane"></i><i class="curtain l"></i><i class="curtain r"></i><i class="sill"></i></div>`;
   if (w === 'cafe') return `<div class="wd-frame wd-cafe" aria-hidden="true"><i class="fog"></i><i class="drops"></i><i class="bar v"></i><i class="bar h"></i><svg class="cup" viewBox="0 0 120 90"><path d="M14 30h70v18c0 20-16 34-35 34S14 68 14 48Z" fill="#efe4d2"/><path d="M84 38c14 0 18 18 0 20" fill="none" stroke="#efe4d2" stroke-width="7"/><ellipse cx="49" cy="30" rx="35" ry="7" fill="#7a4a2a"/><path d="M38 20c-6-8 6-10 0-18M52 20c-6-8 6-10 0-18" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="2.5" stroke-linecap="round" class="steam"/><ellipse cx="50" cy="84" rx="48" ry="5" fill="#d9ccb6"/></svg></div>`;
   if (w === 'cinema') return `<div class="wd-frame wd-cinema" aria-hidden="true"><i class="beam"></i><i class="strip l"></i><i class="strip r"></i><i class="grain"></i><i class="flick"></i></div>`;
+  if (w === 'lofi') return `<div class="wd-frame wd-lofi" aria-hidden="true"><i class="pane"></i><i class="scan"></i><svg class="sill" viewBox="0 0 1200 90" preserveAspectRatio="none"><rect x="0" y="40" width="1200" height="50" fill="#2a1f3a"/><rect x="0" y="34" width="1200" height="10" fill="#3d2f52"/></svg><svg class="cat" viewBox="0 0 120 70"><path d="M10 62C8 40 26 26 52 28C66 29 78 34 84 42L88 26L96 38L104 24L106 46C112 54 110 64 102 66H18C12 66 10 64 10 62Z" fill="#14101f"/><path d="M10 60C-2 58 -2 44 8 42" fill="none" stroke="#14101f" stroke-width="6" stroke-linecap="round"/><path d="M92 48q3 -2 6 0M98 48q3 -2 6 0" stroke="#ffcf8a" stroke-width="1.6" fill="none"/></svg><svg class="plant" viewBox="0 0 80 110"><path d="M22 76h36l-5 30H27Z" fill="#c96a4a"/><path d="M40 76C38 54 24 44 12 40M40 76C42 50 56 38 70 32M40 76C40 52 40 36 38 18M40 74C30 62 20 60 8 62M40 74C52 64 64 62 76 66" stroke="#4f7a4a" stroke-width="5" fill="none" stroke-linecap="round"/></svg><svg class="mug" viewBox="0 0 60 60"><path d="M8 20h34v24c0 8-6 12-17 12S8 52 8 44Z" fill="#e8dcf2"/><path d="M42 26c10 0 10 14 0 14" fill="none" stroke="#e8dcf2" stroke-width="4"/><path class="steam" d="M18 14c-4-6 4-8 0-14M30 14c-4-6 4-8 0-14" stroke="rgba(255,255,255,.5)" stroke-width="2" fill="none"/></svg></div>`;
+  if (w === 'book') return `<div class="wd-frame wd-candle" aria-hidden="true"><i class="warm"></i></div>`;
   if (w === 'stars') return `<div class="wd-frame wd-atlas" aria-hidden="true"><svg class="wd-const" preserveAspectRatio="none"></svg></div>`;
   if (w === 'seasons' || w === 'seaside' || w === 'day') return '';
   return '';

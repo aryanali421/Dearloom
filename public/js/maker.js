@@ -108,16 +108,27 @@ function mkOpen(step) {
 }
 
 /* ---------- Shell ---------- */
+const MK_BRAND = `<svg class="mk-candle" viewBox="0 0 16 28" aria-hidden="true"><path d="M8 1C11 5 12 8 10.5 10.5C9.5 12 6.5 12 5.5 10.5C4 8 5 5 8 1Z" fill="#f6c36a"/><rect x="4" y="13" width="8" height="14" rx="1.5" fill="#efe1c4"/></svg><span>Dearloom</span><b aria-hidden="true">✳</b>`;
 function mkShell() {
   MK.active = true;
   if (document.querySelector('.mk')) return;
   stopMusic(); jrExit();
   document.body.classList.remove('desk-mode'); document.body.classList.add('mk-mode');
-  app.innerHTML = `<div class="mk"><div class="mk-top">
-      <button class="mk-exit" data-act="exit" aria-label="Save and exit"><span aria-hidden="true">✕</span> <b>Save &amp; exit</b></button>
+  app.innerHTML = `<div class="mk">
+    <aside class="mk-nav" id="mk-nav" aria-label="Letter maker">
+      <button class="mk-brand" data-act="exit" title="Save and go home">${MK_BRAND}</button>
+      <p class="mk-nav-k">Making your letter</p>
       <nav class="mk-rail" id="mk-rail" aria-label="Steps"></nav>
-      <div class="mk-tools"><span id="st-status" class="mk-status" role="status" aria-live="polite"></span><span class="mk-hist"><button class="mk-icon" data-act="undo" title="Undo" aria-label="Undo">↶</button><button class="mk-icon" data-act="redo" title="Redo" aria-label="Redo">↷</button><button class="mk-icon" data-act="history" title="Save points" aria-label="Save points">⟲</button></span><button class="mk-save" data-act="save">Save</button>${document.querySelector('header .theme-toggle')?.outerHTML || ''}</div>
-    </div>
+      <div class="mk-navfoot">
+        <div class="mk-state" id="mk-state" role="status" aria-live="polite"><i class="mk-state-dot" aria-hidden="true"></i><span id="st-status">Saved on this device</span></div>
+        <div class="mk-row2"><button class="mk-tool" data-act="undo" title="Undo (Ctrl+Z)"><span aria-hidden="true">↶</span> Undo</button><button class="mk-tool" data-act="redo" title="Redo (Ctrl+Y)"><span aria-hidden="true">↷</span> Redo</button></div>
+        <button class="mk-tool wide" data-act="history"><span aria-hidden="true">⟲</span> Save points &amp; history</button>
+        <button class="mk-save primary" data-act="save">Save</button>
+        <div class="mk-row2"><button class="mk-tool" data-act="exit"><span aria-hidden="true">✕</span> Save &amp; exit</button>${document.querySelector('header .theme-toggle')?.outerHTML || ''}</div>
+      </div>
+    </aside>
+    <div class="mk-mob"><button class="mk-tool" data-act="menu" aria-label="Show all steps" aria-controls="mk-nav"><span aria-hidden="true">☰</span> <b id="mk-mob-step">Steps</b></button><span class="mk-mob-brand">${MK_BRAND}</span><button class="mk-save primary sm" data-act="save">Save</button></div>
+    <div class="mk-scrim" data-act="menu"></div>
     <div class="mk-body"><div class="mk-stage" id="mk-stage"></div><aside class="mk-side" id="mk-side" aria-label="Live preview"></aside></div>
     <button class="mk-peek" data-act="peek" aria-label="Show the preview">◐ Preview</button>
     <p id="notice" class="mk-notice" role="status" aria-live="polite"></p></div>`;
@@ -125,17 +136,27 @@ function mkShell() {
   root.addEventListener('click', mkClick);
   root.addEventListener('input', mkInput);
   root.addEventListener('change', mkChange);
+  kpStatus(session ? (localStorage.getItem('unfoldDirty') ? 'Saving to your account…' : 'Saved to your account') : 'Saved on this device', session && !localStorage.getItem('unfoldDirty') ? 'ok' : '');
   scrollTo(0, 0);
 }
 function mkRail(step) {
   const r = document.querySelector('#mk-rail'); if (!r) return;
-  const i = MK_STEPS.findIndex(s => s[0] === step);
-  r.innerHTML = step ? MK_STEPS.map(([k, n, ic], j) => `<button class="mk-dot ${j < i ? 'done' : ''} ${k === step ? 'here' : ''}" data-act="go" data-arg="${k}" ${k === step ? 'aria-current="step"' : ''} title="${n}"><i aria-hidden="true">${ic}</i><span>${n}</span></button>`).join('') : '';
-  const h = r.querySelector('.here'); if (h) r.scrollLeft = Math.max(0, h.offsetLeft - (r.clientWidth - h.offsetWidth) / 2);
+  const i = MK_STEPS.findIndex(s => s[0] === step); MK.seen = MK.seen || new Set(); if (step) MK.seen.add(step);
+  r.innerHTML = step ? MK_STEPS.map(([k, n, ic], j) => `<button class="mk-dot ${MK.seen.has(k) && k !== step ? 'done' : ''} ${k === step ? 'here' : ''}" data-act="go" data-arg="${k}" ${k === step ? 'aria-current="step"' : ''}><i aria-hidden="true">${ic}</i><span>${n}</span><em>${j + 1}</em></button>`).join('') : '';
+  const m = document.querySelector('#mk-mob-step'); if (m) m.textContent = step ? `${i + 1} of ${MK_STEPS.length} · ${MK_STEPS[i][1]}` : 'Steps';
 }
+/* A clear save status, with Retry when the account can't be reached. */
+kpStatus = function (t, cls) {
+  const s = document.querySelector('#st-status'), box = document.querySelector('#mk-state');
+  if (s && !box) { s.textContent = t; s.dataset.state = cls || ''; return; }
+  if (!box) return;
+  const warn = cls === 'warn', busy = cls === 'busy';
+  box.dataset.state = warn ? 'warn' : busy ? 'busy' : session ? 'ok' : 'local';
+  box.innerHTML = `<i class="mk-state-dot" aria-hidden="true"></i><span id="st-status">${warn ? 'Not in your account yet. It’s safe on this device.' : busy ? 'Saving to your account…' : session ? 'All saved to your account ✓' : 'Saved on this device only'}</span>${warn ? `<button class="mk-link" data-act="retrySave">Retry now</button>${KP.err ? `<small title="${esc(KP.err)}">${esc(KP.err.slice(0, 90))}</small>` : ''}` : ''}${!session && !busy ? '<button class="mk-link" data-act="signin">Sign in to keep it safe</button>' : ''}`;
+};
 function mkSwap(html, dir = 1) {
   const st = document.querySelector('#mk-stage'); if (!st) return;
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce = dlCalm();
   st.innerHTML = `<div class="mk-page ${reduce || dir === 0 ? '' : dir < 0 ? 'in-back' : 'in'}">${html}</div>`;
   const f = st.querySelector('[data-autofocus]'); if (f && matchMedia('(pointer:fine)').matches) f.focus({preventScroll: true});
 }
@@ -143,6 +164,7 @@ function mkGo(step, dir) {
   if (!MK_STEPS.some(s => s[0] === step)) step = 'write';
   const from = MK_STEPS.findIndex(s => s[0] === MK.step), to = MK_STEPS.findIndex(s => s[0] === step);
   const prev = MK.step, y = scrollY;
+  if (prev === 'mood' && step !== 'mood' && AMB.on) { clearTimeout(MK.ambTimer); ambStop(); }
   if (prev !== step) MK.view = null;
   MK.step = step; MK.sid = draft._sid || null; mkKeep();
   if (prev === 'music' && step !== 'music' && typeof musicActive === 'function' && musicActive()) { stopMusic(); SP.playing = null; }
@@ -161,7 +183,7 @@ const mkHead = (k, q, hint) => `<p class="mk-count">${k}</p><h1 class="mk-q">${q
 function mkSwatch(f, val, cur, label, style, cls = '') { return `<button type="button" class="mk-sw ${cls} ${val === cur ? 'on' : ''}" aria-pressed="${val === cur}" data-act="set" data-f="${f}" data-arg="${esc(val)}" title="${esc(label)}" aria-label="${esc(label)}"><span style="${style}"></span><small>${esc(label)}</small></button>`; }
 function mkPhotoBox(list, i) {
   const ph = mkPhotos(list[i]);
-  return `<div class="mk-photos">${ph.map((p, k) => `<figure><img src="${esc(p)}" alt="Photo ${k + 1}"><button type="button" class="mk-x" data-act="photoDel" data-arg="${i}:${k}" aria-label="Remove photo">×</button></figure>`).join('')}${ph.length < 4 ? `<label class="mk-add"><span>＋ Photo</span><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-photo="${i}" multiple></label>` : ''}</div>`;
+  return `<div class="mk-photos">${ph.map((p, k) => `<figure><img src="${esc(p)}" alt="Photo ${k + 1}"><button type="button" class="mk-x" data-act="photoDel" data-arg="${i}:${k}" aria-label="Remove photo">×</button><label class="mk-pbtn" title="Replace this photo">↻<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-replace="${i}:${k}"></label><button type="button" class="mk-pbtn ed" data-act="photoEdit" data-arg="${i}:${k}" title="Move, crop, resize or frame it on the page">✎</button></figure>`).join('')}${ph.length < 4 ? `<label class="mk-add"><span>＋ Photo</span><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-photo="${i}" multiple></label>` : ''}</div>`;
 }
 const mkPhotos = s => [s?.kind === 'image' && /^data:image\//.test(s.media || '') ? s.media : '', ...(Array.isArray(s?.photos) ? s.photos : [])].filter(x => /^data:image\//.test(x || ''));
 function mkSetPhotos(s, ph) { s.media = ph[0] || ''; s.kind = ph[0] ? 'image' : (s.kind === 'image' ? '' : s.kind); s.photos = ph.slice(1); if (ph.length > 1 && s.layout !== 'quote') s.layout = 'collage'; else if (s.layout === 'collage') s.layout = ph.length ? 'photo' : 'text'; }
@@ -189,7 +211,10 @@ const MK_VIEW = {
       <div class="mk-prompts">${MK_PROMPTS.map(p => `<button type="button" class="mk-prompt" data-act="addPrompt" data-arg="${p.k}">${mkQ(p.q)}</button>`).join('')}
       <button type="button" class="mk-prompt own" data-act="addOwn">✎ Ask your own question</button><button type="button" class="mk-prompt own" data-act="addBlank">＋ Blank chapter</button></div></div>
     <article class="mk-sec end" data-pos="end"><div class="mk-sh"><b class="mk-num">♥</b><h2>The final letter</h2><small>the last page they turn</small></div>
-      <label class="mk-field"><span>If they only read one thing, what should it say?</span>${rtEditor('ending', d.endingHtml, d.ending, A.ending, 'mk-rt tall')}</label>
+      <div class="mk-field"><span>If they only read one thing, what should it say?</span>${rtEditor('ending', d.endingHtml, d.ending, A.ending, 'mk-rt tall')}</div>
+      ${(d.endingMore || []).map((p, i, L) => `<div class="mk-para"><div class="mk-row"><span class="mk-mini-l">Paragraph ${i + 2}</span>${Object.entries(LK_PARA).map(([k, n]) => `<button type="button" class="mk-chip sm ${(p.style || 'normal') === k ? 'on' : ''}" data-act="paraStyle" data-arg="${i}:${k}">${n}</button>`).join('')}<span class="mk-grow"></span><span class="mk-tools-sm"><button type="button" data-act="paraMove" data-arg="${i}:-1" ${i ? '' : 'disabled'} aria-label="Move up">↑</button><button type="button" data-act="paraMove" data-arg="${i}:1" ${i < L.length - 1 ? '' : 'disabled'} aria-label="Move down">↓</button><button type="button" data-act="paraDel" data-arg="${i}" aria-label="Remove paragraph">🗑</button></span></div>
+        <textarea class="mk-input mk-para-t lk-more-${p.style || 'normal'}" rows="3" data-f="para" data-i="${i}" placeholder="${p.style === 'ps' ? 'P.S. one more thing…' : 'Another paragraph…'}">${esc(p.text || '')}</textarea></div>`).join('')}
+      <button type="button" class="mk-prompt own" data-act="paraAdd">＋ Add a paragraph</button>
       <div class="mk-two"><label class="mk-field"><span>Sign-off</span><select class="mk-input" data-f="signoff">${['', ...MK_SIGNOFFS].map(o => `<option value="${esc(o)}" ${o === (d.signoff || '') ? 'selected' : ''}>${o || 'None'}</option>`).join('')}</select></label>
       <label class="mk-field"><span>Your name</span><input class="mk-input" data-f="from" value="${esc(d.from || '')}" placeholder="Your name"></label></div>
       <div class="mk-sig">${sigOk(d.signature) ? `<button type="button" class="sig-show" data-act="sign">${sigSVG(d.signature, lookOf(d).ink)}<small>Change signature</small></button>` : `<button type="button" class="sig-add" data-act="sign">✍ Draw your signature <small>optional</small></button>`}</div>
@@ -251,6 +276,10 @@ const MK_VIEW = {
     <p class="mk-label">Effect</p>
     <div class="mk-grid">${Object.entries(MOOD_EFFECTS).map(([k, e]) => `<button type="button" class="mk-tile ${fx === k ? 'on' : ''}" aria-pressed="${fx === k}" data-act="set" data-f="effect" data-arg="${k}">${fxMini(k)}<b>${e.name}</b><small>${e.hint}</small></button>`).join('')}</div>
     <p class="mk-label">How much?</p><div class="mk-chips">${[['gentle', 'Gentle'], ['normal', 'Just right'], ['lots', 'Lots']].map(([k, n]) => `<button type="button" class="mk-chip ${(draft.fxLevel || 'normal') === k ? 'on' : ''}" data-act="set" data-f="fxLevel" data-arg="${k}">${n}</button>`).join('')}</div>
+    <p class="mk-label">Ambient sound <span>plays softly under the music</span></p>
+    <div class="mk-chips">${[['auto', `Match the world (${AMB_TYPES[AMB_BY_WORLD[worldOf(draft)]] || 'none'})`], ...Object.entries(AMB_TYPES), ['off', 'No sound']].map(([k, n]) => `<button type="button" class="mk-chip ${(draft.ambient || 'auto') === k ? 'on' : ''}" data-act="amb" data-arg="${k}">${n}</button>`).join('')}</div>
+    <div class="mk-row" style="margin-top:12px"><button type="button" class="mk-read" data-act="ambTry">${AMB.on ? '■ Stop' : '▶ Listen'}</button><label class="mk-mini-l">Volume <input type="range" min="0" max="0.8" step="0.05" value="${draft.ambientVol ?? .3}" data-f="ambVol" aria-label="Ambient volume"></label></div>
+    <p class="mk-tip">Each chapter can have its own atmosphere too: in the Write step, under each chapter.</p>
     </section>`;
   },
 
@@ -291,7 +320,8 @@ function mkSceneCard(s, i) {
     <div class="mk-field"><span>${s.ask ? mkQ(s.ask) : 'Your words'}</span>${rtEditor('body', s.bodyHtml, s.body, s.askPh || 'Write it the way you’d say it…', 'mk-rt').replace('class="rt ', `data-mki="${i}" class="rt `)}</div>
     ${mkPhotoBox(draft.scenes, i)}
     <div class="mk-row"><span class="mk-mini-l">Page style</span>${[['text', 'Story'], [ph > 1 ? 'collage' : 'photo', ph > 1 ? 'Collage' : 'Big photo'], ['quote', 'Quote']].map(([k, n]) => `<button type="button" class="mk-chip sm ${lay === k || (k === 'text' && !['photo', 'collage', 'quote'].includes(lay)) ? 'on' : ''}" data-act="layout" data-arg="${i}:${k}">${n}</button>`).join('')}
-      <button type="button" class="mk-chip sm ${s.secret ? 'on' : ''}" data-act="secretToggle" data-arg="${i}">✉ Hidden note</button>${session ? `<button type="button" class="mk-chip sm" data-act="aiHelp" data-arg="${i}">✧ Help me write</button>` : ''}</div>
+      <button type="button" class="mk-chip sm ${s.secret ? 'on' : ''}" data-act="secretToggle" data-arg="${i}">✉ Hidden note</button><button type="button" class="mk-chip sm" data-act="aiHelp" data-arg="${i}">✧ Help me write</button></div>
+    <div class="mk-row"><span class="mk-mini-l">Atmosphere</span><button type="button" class="mk-chip sm ${s.atmos ? '' : 'on'}" data-act="satm" data-arg="${i}:same">Same as the letter</button>${Object.entries(MOOD_ATMOS).map(([k, e]) => `<button type="button" class="mk-chip sm mk-atm-chip ${s.atmos === k ? 'on' : ''}" data-act="satm" data-arg="${i}:${k}"><i style="${atmosSwatch(k)}"></i>${e.name}</button>`).join('')}</div>
     ${s.secret || MK.secretOpen === i ? `<label class="mk-field"><span>A hidden note, tucked in for them to open</span><textarea class="mk-input" rows="2" data-f="secret" data-i="${i}" placeholder="Something you’ve never said out loud…">${esc(s.secret || '')}</textarea></label>` : ''}
     <div class="mk-ai" id="mk-ai-${i}"></div>
   </article>`;
@@ -302,13 +332,14 @@ function mkThemeArt(k) {
 }
 function mkWorldArt(k) {
   const svgs = {
-    book: '<rect x="18" y="20" width="84" height="56" rx="3" fill="#fbf3e2"/><path d="M60 20v56" stroke="#c9b089" stroke-width="2"/><path d="M26 32h26M26 40h22M26 48h26M68 32h26M68 40h20M68 48h24" stroke="#c9b089" stroke-width="2"/><rect x="104" y="40" width="7" height="30" rx="1.5" fill="#efe1c4"/><path d="M107.5 30c4 5 4 8 0 10c-4-2-4-5 0-10z" fill="#f6c36a"/>',
+    book: '<rect x="0" y="62" width="120" height="28" fill="#3a2516"/><rect x="0" y="58" width="120" height="5" fill="#6a4a2a"/>' + [14, 46, 78, 104].map((x, i) => `<circle cx="${x}" cy="${40 - i % 2 * 4}" r="12" fill="#ffc874" opacity=".25"/><rect x="${x - 3}" y="${44 - i % 2 * 4}" width="6" height="${14 + i % 2 * 4}" fill="#efe1c4"/><path d="M${x} ${32 - i % 2 * 4}c3 4 3 7 0 9c-3-2-3-5 0-9z" fill="#ffc35c"/>`).join('') + '<rect x="36" y="12" width="48" height="34" rx="2" fill="#fbf3e2" transform="rotate(-4 60 29)"/><path d="M42 22h30M42 28h26M42 34h30" stroke="#c9b089" stroke-width="1.6" transform="rotate(-4 60 29)"/>',
     day: '<circle cx="34" cy="34" r="10" fill="#fff0c8"/><path d="M0 70Q30 48 60 62T120 56V90H0Z" fill="#7a9884"/><path d="M0 80Q40 66 80 78T120 74V90H0Z" fill="#38503f"/><path d="M90 62v-14M86 48h8" stroke="#fff3d6" stroke-width="2"/>',
     seasons: '<path d="M0 66Q30 54 60 64T120 60V90H0Z" fill="#8fb78a"/><circle cx="22" cy="54" r="9" fill="#f7b8c8"/><circle cx="52" cy="52" r="9" fill="#6c9a5c"/><circle cx="82" cy="54" r="9" fill="#d9773a"/><circle cx="108" cy="54" r="9" fill="#eef2f6"/><path d="M22 63v6M52 61v6M82 63v6M108 63v6" stroke="#4a3a2a" stroke-width="2"/>',
     stars: '<path d="M18 30L42 44L66 26L90 40L104 22" fill="none" stroke="#c9d3ff" stroke-width="1.4" stroke-dasharray="2 3"/>' + [[18, 30], [42, 44], [66, 26], [90, 40], [104, 22]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#fff3c4"/>`).join('') + '<path d="M0 80Q60 64 120 78V90H0Z" fill="#0f1430"/>',
     seaside: '<circle cx="90" cy="40" r="10" fill="#ffe0b0"/><rect x="0" y="52" width="120" height="20" fill="#3f8cb8"/><path d="M6 60q6-2 12 0M40 64q6-2 12 0M80 60q6-2 12 0" stroke="#bfe2f2" stroke-width="1.5" fill="none"/><path d="M0 74Q40 64 120 72V90H0Z" fill="#e0bf88"/><path d="M22 52l4-16h4l4 16z" fill="#fffaf0"/>',
     train: '<rect x="4" y="6" width="112" height="78" rx="14" fill="none" stroke="#3b2618" stroke-width="8"/><path d="M8 62Q40 50 70 58T112 54V80H8Z" fill="#6c9a5c"/><path d="M20 60v-22M50 56v-22M80 56v-22" stroke="#4a3424" stroke-width="2"/>',
     cafe: '<rect x="4" y="6" width="112" height="78" fill="none" stroke="#2a1d16" stroke-width="7"/><path d="M60 6v78M4 36h112" stroke="#2a1d16" stroke-width="4"/><rect x="12" y="52" width="16" height="26" fill="#3e4558"/><rect x="32" y="44" width="20" height="34" fill="#3e4558"/><rect x="70" y="48" width="22" height="30" fill="#3e4558"/><rect x="16" y="58" width="4" height="5" fill="#ffcf8a"/><rect x="38" y="52" width="4" height="5" fill="#ffcf8a"/><rect x="76" y="56" width="4" height="5" fill="#ffcf8a"/>' + Array.from({length: 12}, (_, i) => `<path d="M${10 + i * 9} ${10 + (i * 13) % 30}l-2 7" stroke="#cfd8e0" stroke-width="1"/>`).join(''),
+    lofi: '<rect x="0" y="0" width="120" height="90" fill="url(#lfg)"/><defs><linearGradient id="lfg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2c66"/><stop offset="1" stop-color="#f2a0b4"/></linearGradient></defs><path d="M30 64L56 28Q60 24 64 28L90 64Z" fill="#8a7aae"/><path d="M56 28Q60 24 64 28L68 34l-4-2-4 3-4-3-4 2Z" fill="#fff"/><rect x="0" y="62" width="120" height="28" fill="#221a3c"/><path d="M4 66q10-8 20 0v24H4Z" fill="#3e315f"/><circle cx="96" cy="60" r="10" fill="#f4a6c0"/><circle cx="104" cy="56" r="8" fill="#f4a6c0"/><rect x="72" y="50" width="8" height="12" rx="3" fill="#ff8a6a"/><path d="M84 84C84 74 92 70 100 72L104 64l3 7l4-6l1 10c3 3 2 9-3 9Z" fill="#14101f"/>',
     cinema: '<rect x="0" y="0" width="14" height="90" fill="#0c0806"/><rect x="106" y="0" width="14" height="90" fill="#0c0806"/>' + Array.from({length: 6}, (_, i) => `<rect x="4" y="${4 + i * 15}" width="6" height="8" fill="#d9c9a8"/><rect x="110" y="${4 + i * 15}" width="6" height="8" fill="#d9c9a8"/>`).join('') + '<rect x="24" y="18" width="72" height="54" fill="#5a4028"/><text x="60" y="52" text-anchor="middle" font-family="Georgia,serif" font-size="22" fill="#f3e2c0">1</text>'
   };
   return `<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice">${svgs[k] || ''}</svg>`;
@@ -338,8 +369,11 @@ function mkFit(root, d, noDeco) {
     const sh = b.querySelector('.jr-sheet'), pos = +b.dataset.pos;
     lookDress(sh, sh.querySelector('.jr-paper'), d, pos);
     if (noDeco) sh.querySelector('.jr-paper > .lk-deco')?.remove();
-    const r = b.firstElementChild, s = Math.min(1, b.clientWidth / MK_PAGE_W); if (!s) return;
-    r.style.transform = `scale(${s})`; b.style.height = Math.ceil(r.offsetHeight * s) + 'px';
+    const r = b.firstElementChild;
+    const fit = () => { const k = Math.min(1, b.clientWidth / MK_PAGE_W); if (!k) return; r.style.transform = `scale(${k})`; b.style.height = Math.ceil(r.offsetHeight * k) + 'px'; };
+    fit();
+    if ('ResizeObserver' in window) { const ro = new ResizeObserver(fit); ro.observe(r); ro.observe(b); }
+    r.querySelectorAll('img').forEach(im => { if (!im.complete) im.addEventListener('load', fit, {once: true}); });
   });
 }
 function mkEnvelopeHTML(d) {
@@ -367,7 +401,7 @@ function mkClick(e) {
   if (MK_UNDOABLE.has(b.dataset.act) && typeof checkpoint === 'function') checkpoint();
   f(b.dataset.arg, b);
 }
-const MK_UNDOABLE = new Set(['chip', 'set', 'theme', 'atmos', 'stk', 'layout', 'addPrompt', 'addOwn', 'addBlank', 'move', 'delScene', 'unCanvas', 'secretToggle', 'photoDel', 'aiUse']);
+const MK_UNDOABLE = new Set(['paraAdd', 'paraDel', 'paraStyle', 'paraMove', 'satm', 'amb', 'chip', 'set', 'theme', 'atmos', 'stk', 'layout', 'addPrompt', 'addOwn', 'addBlank', 'move', 'delScene', 'unCanvas', 'secretToggle', 'photoDel', 'aiUse']);
 function mkInput(e) {
   const el = e.target, f = el.dataset?.f; if (!f) return;
   const v = el.value, i = +el.dataset.i;
@@ -376,6 +410,8 @@ function mkInput(e) {
   else if (f === 'stitle') { draft.scenes[i].title = v; }
   else if (f === 'ask') { draft.scenes[i].ask = v; }
   else if (f === 'secret') { draft.scenes[i].secret = v; }
+  else if (f === 'para') { draft.endingMore[i].text = v; }
+  else if (f === 'ambVol') { draft.ambientVol = +v; if (AMB.out && AMB.ctx) AMB.out.gain.value = +v; }
   else if (f === 'ink') { draft.ink = v; mkTouch('ink'); }
   else return;
   mkChanged();
@@ -383,6 +419,7 @@ function mkInput(e) {
 function mkChange(e) {
   const el = e.target;
   if (el.dataset?.photo != null) return mkAddPhotos(+el.dataset.photo, [...el.files]);
+  if (el.dataset?.replace != null) { const [i, k] = el.dataset.replace.split(':').map(Number), f = el.files[0]; if (!f) return; if (typeof checkpoint === 'function') checkpoint(); return imgShrink(f, src => { if (!src) return; const sc = draft.scenes[i], ph = mkPhotos(sc); ph[k] = src; mkSetPhotos(sc, ph); mkChanged(); mkGo('write', 0); }); }
   if (el.dataset?.f === 'signoff') { draft.signoff = el.value; mkChanged(); }
   if (el.dataset?.f === 'ink') { draft.ink = el.value; mkTouch('ink'); mkChanged(); mkGo('words', 0); }
 }
@@ -393,9 +430,20 @@ document.addEventListener('focusin', e => { const s = e.target.closest?.('.mk-se
 { const b0 = rtBlur; rtBlur = function (el) { if (el.dataset.mki != null) idx = +el.dataset.mki; return b0.apply(this, arguments); }; }
 
 const MK_ACT = {
-  go: (s, b) => mkGo(s, b.dataset.dir ? +b.dataset.dir : undefined),
+  go: (s, b) => { document.querySelector('.mk')?.classList.remove('menu-open'); mkGo(s, b.dataset.dir ? +b.dataset.dir : undefined); },
   exit: () => { save(); stopMusic(); MK.active = false; document.body.classList.remove('mk-mode'); home(); },
   save: (a, b) => kpSaveNow(b), saveNow: (a, b) => kpSaveNow(b),
+  menu: () => { document.querySelector('.mk')?.classList.toggle('menu-open'); },
+  retrySave: () => { KP.tries = 0; kpPush(); },
+  signin: () => { save(); MK.active = false; document.body.classList.remove('mk-mode'); auth(); },
+  paraAdd: () => { draft.endingMore = draft.endingMore || []; draft.endingMore.push({text: '', style: 'normal'}); mkChanged(); mkGo('write', 0); setTimeout(() => { const t = [...document.querySelectorAll('[data-f="para"]')].pop(); t?.focus(); }, 60); },
+  paraDel: a => { draft.endingMore.splice(+a, 1); mkChanged(); mkGo('write', 0); },
+  paraStyle: a => { const [i, st] = a.split(':'); draft.endingMore[+i].style = st; mkChanged(); mkGo('write', 0); },
+  paraMove: a => { const [i, d] = a.split(':').map(Number), L = draft.endingMore, j = i + d; if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; mkChanged(); mkGo('write', 0); },
+  satm: a => { const [i, k] = a.split(':'); const s = draft.scenes[+i]; s.atmos = k === 'same' ? '' : k; mkChanged(); mkGo('write', 0); },
+  photoEdit: a => { const [i, k] = a.split(':').map(Number); mkDecoOpen(i, {photos: true, k}); },
+  amb: k => { draft.ambient = k; mkChanged(); mkGo('mood', 0); },
+  ambTry: () => { if (AMB.on) { ambStop(); mkGo('mood', 0); return; } const k = ambChoice(draft); if (!k) return notice('Pick a sound first.'); ambStart(k, draft.ambientVol ?? .3); MK.ambTimer = setTimeout(() => { ambStop(); if (MK.step === 'mood') mkGo('mood', 0); }, 12000); mkGo('mood', 0); },
   undo: () => { if (!undoStack.length) return notice('Nothing to undo yet.'); historyStep(true); }, redo: () => { if (!redoStack.length) return notice('Nothing to redo.'); historyStep(false); }, history: () => kpVersions(),
   resume: () => mkOpen(), fresh: () => mkFresh(), fromAsk: () => mkFromAsk(), templates: () => { MK.active = false; document.body.classList.remove('mk-mode'); templates(); },
   peek: () => { document.querySelector('.mk')?.classList.toggle('peek'); mkPreview(); },
@@ -464,7 +512,7 @@ async function mkAddPhotos(i, files) {
   document.querySelector(`.mk-sec[data-i="${i}"]`)?.scrollIntoView({block: 'center'});
 }
 async function mkAI(i) {
-  if (!session) return notice('Sign in to use AI writing help.');
+  if (!session) return notice('Sign in to use AI writing help (it’s free).');
   const s = draft.scenes[i], box = document.querySelector(`#mk-ai-${i}`); if (!box) return;
   if (!confirm('Send this chapter’s question and your words to Groq to suggest a draft? Avoid very private details.')) return;
   box.innerHTML = '<p class="mk-tip">✧ Writing a suggestion…</p>';
@@ -496,7 +544,7 @@ function mkRead() { const step = MK.step; save(); jrPreviewFrom(mkPlayable(), ()
 /* ---------- Entry points: one maker everywhere ---------- */
 askStart = function () { MK.active = true; mkStart(); };
 creation = () => askStart();
-studio = function () { if (!draft?.mk && !mkHasWork(draft)) return mkStart(); mkOpen(MK.active ? MK.step : undefined); };
+studio = function () { if (!draft?.mk && !mkHasWork(draft)) return mkStart(); if (MK.active && document.querySelector('.mk') && MK.step) { if (!draft.scenes?.length) draft.scenes = [mkBlankScene()]; return mkGo(MK.step, 0); } mkOpen(MK.active ? MK.step : undefined); };
 askChosenStickers = () => MK.active ? draft.decor || [] : AS.a.decor || [];
 window.mkStkPick = mkStk; window.mkStk = mkStk;
 { const s0 = spSave; spSave = function () { s0.apply(this, arguments); if (MK.active && !SP.obj) mkChanged(); }; }

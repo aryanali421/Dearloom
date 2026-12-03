@@ -7,7 +7,7 @@
    ================================================================== */
 
 const JR = {pos: -2, opened: false, busy: false, revealDone: true, timers: [], history: [], seen: new Set(), world: null, fx: null, fxMode: 'fireflies', nightTarget: 1};
-const jrReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const jrReduced = () => dlCalm();
 const jrN = () => viewData?.scenes?.length || 0;
 function jrLater(fn, ms) { const t = setTimeout(fn, jrReduced() ? 0 : ms); JR.timers.push(t); return t; }
 function jrClear() { JR.timers.forEach(clearTimeout); JR.timers = []; }
@@ -158,7 +158,7 @@ function jrFxStart() {
 }
 function jrFxSize() {
   const F = JR.fx; if (!F) return;
-  const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+  const dpr = Math.min(matchMedia('(pointer: coarse)').matches ? 1 : 1.5, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
   for (const cv of [F.sc, F.fc]) { cv.width = W * dpr; cv.height = H * dpr; cv.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0); }
   F.W = W; F.H = H;
   const r = jrRng(7); F.stars = Array.from({length: Math.round(W * H / 6500)}, () => ({x: r() * W, y: r() * H * .7, s: .35 + r() * 1.2, p: r() * 6.28, v: .6 + r() * 1.6}));
@@ -178,8 +178,7 @@ function jrDrawMotes(c, mode, m, alpha, t, dt, W, H, still) {
       p.a += (Math.random() - .5) * .15 * mv; p.x += Math.cos(p.a) * .35 * mv; p.y += Math.sin(p.a) * .25 * mv;
       if (p.x < -10) p.x = W + 10; if (p.x > W + 10) p.x = -10; if (p.y < H * .3) p.a = Math.PI / 2; if (p.y > H + 10) p.y = H * .35;
       const glow = (.3 + .7 * Math.max(0, Math.sin(t * (1 + p.v) + p.r * 9))) * alpha;
-      const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, 8); g.addColorStop(0, `rgba(255,232,150,${glow})`); g.addColorStop(1, 'rgba(255,210,120,0)');
-      c.globalAlpha = 1; c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, 8, 0, 6.283); c.fill();
+      c.globalAlpha = Math.max(0, Math.min(1, glow)); c.drawImage(fxGlow('jrff', 8, 'rgba(255,232,150,1)', 'rgba(255,210,120,0)'), p.x - 8, p.y - 8);
     } else if (mode === 'petals') {
       p.y += (.35 + p.v * .45) * mv; p.x += (.25 + Math.sin(t + p.a) * .45) * mv; p.a += .01 * mv;
       if (p.y > H + 10) { p.y = -10; p.x = Math.random() * W; } if (p.x > W + 10) p.x = -10;
@@ -199,8 +198,9 @@ function jrFxLoop(now) {
   F.night += (JR.nightTarget - F.night) * Math.min(1, .02 * dt);
   if (JR.fxMode !== F.mode) { F.old = {mode: F.mode, motes: F.motes, alpha: F.fade}; F.mode = JR.fxMode; F.motes = jrMotes(F.mode, W, H); F.fade = 0; }
   F.fade = Math.min(1, F.fade + .012 * dt); if (F.old && (F.old.alpha -= .012 * dt) <= 0) F.old = null;
-  const s = F.sx; s.clearRect(0, 0, W, H);
-  if (F.night > .03) {
+  const s = F.sx; F.odd = !F.odd;
+  if (F.odd || still) {} else { s.clearRect(0, 0, W, H); }
+  if (F.night > .03 && !F.odd) {
     s.fillStyle = '#fff8e6';
     for (const st of F.stars) { const tw = still ? .8 : .55 + .45 * Math.sin(t * st.v + st.p); s.globalAlpha = Math.max(0, F.night * tw * (1 - st.y / (H * .78))); s.beginPath(); s.arc(st.x, st.y, st.s, 0, 6.283); s.fill(); }
     if (!still && F.night > .55) {
@@ -339,7 +339,7 @@ function jrPaint(pos) {
   let inner, paper = '#fffaf0', isCanvas = false;
   if (p && Array.isArray(p.items)) { inner = jrCanvas(p, c); paper = safeColor(p.paper || '#fffaf0'); isCanvas = true; }
   else if (pos === -1) inner = `<p class="jr-kicker rv" style="--i:0">A letter${d.to ? ' for ' + esc(d.to) : ''}</p><h1 class="jr-title">${jrInk(d.title || 'A letter for you', c)}</h1>${jrFlourish(c)}<div class="jr-body">${rtOr(d.introHtml, d.intro, c)}</div>`;
-  else if (pos >= N) inner = `<p class="jr-kicker rv" style="--i:0">The final letter</p><h1 class="jr-title">${jrInk('One last thing…', c)}</h1><div class="jr-body">${rtOr(d.endingHtml, d.ending, c)}</div>${sigBlock(d, c, 'jr')}${jrFlourish(c)}`;
+  else if (pos >= N) inner = `<p class="jr-kicker rv" style="--i:0">The final letter</p><h1 class="jr-title">${jrInk('One last thing…', c)}</h1><div class="jr-body">${rtOr(d.endingHtml, d.ending, c)}</div>${lkEndingMore(d, c)}${sigBlock(d, c, 'jr')}${jrFlourish(c)}`;
   else {
     const L = s.layout || 'text', kick = `<p class="jr-kicker rv" style="--i:0">Chapter ${String(pos + 1).padStart(2, '0')}</p>`;
     if (L === 'quote') inner = `${kick}${s.title ? `<p class="jr-quote-title rv" style="--i:1">${esc(s.title)}</p>` : ''}<blockquote class="jr-quote">${rtOr(s.bodyHtml, s.body, c)}</blockquote>`;
@@ -463,7 +463,7 @@ delivery = function () {
 };
 async function jrMailPreview() {
   const f = document.querySelector('#mail-frame'); if (!f) return;
-  const lite = {title: draft.title, to: draft.to, from: draft.from, music: draft.music, intro: draft.intro, ending: draft.ending, occasion: draft.occasion, emailScene: draft.emailScene, scenes: draft.scenes.map(s => ({title: s.title, body: s.body}))};
+  const lite = {title: draft.title, to: draft.to, from: draft.from, music: draft.music, intro: draft.intro, ending: draft.ending, occasion: draft.occasion, emailScene: draft.emailScene, email: draft.email, scenes: draft.scenes.map(s => ({title: s.title, body: s.body}))};
   try {
     const r = await api('emailpreview', {data: lite});
     f.onload = () => { try { f.style.height = f.contentDocument.documentElement.scrollHeight + 'px'; } catch (e) {} };

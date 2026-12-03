@@ -55,10 +55,10 @@ const LOOK_THEMES = {
   candle:  {name: 'Candlelit library', blurb: 'Gilt edges, cream paper, a wax seal', paper: 'cream', border: 'gilt', font: 'classic', tfont: 'classic', ink: '#2e231b', env: 'kraft', seal: 'wine', mark: '✳', world: 'book', atmos: ['candle'], effect: 'fireflies', moment: 'seal', stickers: ['seal', 'sprig', 'key', 'quill', 'letter']},
   garden:  {name: 'Pressed-flower garden', blurb: 'Botanical corners and flowing script', paper: 'sage', border: 'botanical', font: 'book', tfont: 'script', ink: '#2f5d3a', env: 'sage', seal: 'rose', mark: '❀', world: 'seasons', atmos: ['dawn'], effect: 'petals', moment: 'ribbon', stickers: ['lavender', 'fern', 'rose', 'butterfly', 'daisy', 'tapeflower']},
   atlas:   {name: 'Antique star atlas', blurb: 'Midnight paper, gold ink, constellations', paper: 'midnight', border: 'atlas', font: 'classic', tfont: 'display', ink: '#f1e2bd', env: 'navy', seal: 'gold', mark: '☾', world: 'stars', atmos: ['dawn'], effect: 'sparkles', moment: 'lantern', stickers: ['constellation', 'crescent', 'comet', 'planet', 'compass', 'tapenavy']},
-  post:    {name: 'Vintage post office', blurb: 'Typewriter, parchment and postmarks', paper: 'parchment', border: 'postal', font: 'typewriter', tfont: 'classic', ink: '#3b2f2a', env: 'white', seal: 'wine', mark: '✉', world: 'train', atmos: ['sepia'], effect: 'leaves', moment: 'seal', stickers: ['postmark', 'airmail', 'postage', 'stamp', 'ticket', 'tapekraft']},
+  post:    {name: 'Vintage post office', blurb: 'Typewriter, parchment and postmarks', paper: 'parchment', border: 'postal', font: 'typewriter', tfont: 'classic', ink: '#3b2f2a', env: 'white', seal: 'wine', mark: '✉', world: 'day', atmos: ['sepia'], effect: 'leaves', moment: 'seal', stickers: ['postmark', 'airmail', 'postage', 'stamp', 'ticket', 'tapekraft']},
   kraft:   {name: 'Kraft scrapbook', blurb: 'Brown paper, washi tape and doodles', paper: 'kraft', border: 'washi', font: 'neat', tfont: 'hand', ink: '#2e231b', env: 'kraft', seal: 'black', mark: '♥', world: 'day', atmos: ['golden'], effect: 'confetti', moment: 'ribbon', stickers: ['tapepink', 'camera', 'dheart', 'darrow', 'ticket', 'heart']},
   minimal: {name: 'Modern minimal', blurb: 'White space and a single fine line', paper: 'white', border: 'rule', font: 'modern', tfont: 'display', ink: '#1f2a44', env: 'white', seal: 'black', mark: '✦', world: 'book', atmos: ['dawn'], effect: 'none', moment: 'seal', stickers: []},
-  love:    {name: 'Love letter', blurb: 'Blush paper, hearts and a rose seal', paper: 'blush', border: 'hearts', font: 'flowing', tfont: 'script', ink: '#7a2233', env: 'blush', seal: 'rose', mark: '♥', world: 'cafe', atmos: ['rose'], effect: 'petals', moment: 'ribbon', stickers: ['heart', 'rose', 'withlove', 'openme', 'bow', 'xoxo']},
+  love:    {name: 'Love letter', blurb: 'Blush paper, hearts and a rose seal', paper: 'blush', border: 'hearts', font: 'flowing', tfont: 'script', ink: '#7a2233', env: 'blush', seal: 'rose', mark: '♥', world: 'lofi', atmos: ['rose'], effect: 'petals', moment: 'ribbon', stickers: ['heart', 'rose', 'withlove', 'openme', 'bow', 'xoxo']},
   seaside: {name: 'Seaside postcard', blurb: 'Sky-blue card with airmail stripes', paper: 'sky', border: 'airmail', font: 'hand', tfont: 'display', ink: '#2f4a7a', env: 'white', seal: 'navy', mark: '✳', world: 'seaside', atmos: ['morning'], effect: 'sparkles', moment: 'seal', stickers: ['shell', 'starfish', 'lighthouse', 'sailboat', 'wishyou', 'wave']}
 };
 const LOOK_BY_OCCASION = {'Birthday': 'kraft', 'Anniversary': 'love', 'Just because': 'garden', 'Thank you': 'candle', 'I’m sorry': 'minimal', 'Missing you': 'atlas', 'Goodbye': 'post', 'Congratulations': 'kraft'};
@@ -96,6 +96,7 @@ function lookBorder(k) {
 }
 
 /* ---------- Decorations placed by hand on a page ---------- */
+const LK_FRAMES = {polaroid: 'Polaroid', plain: 'White border', round: 'Rounded', circle: 'Circle', tape: 'Taped', none: 'No frame'};
 function lookPageDeco(d, pos) {
   const N = d.scenes?.length || 0, list = pos < 0 ? d.openingDeco : pos >= N ? d.endingDeco : d.scenes[pos]?.deco;
   return Array.isArray(list) ? list.filter(x => x && typeof x === 'object') : [];
@@ -105,7 +106,12 @@ function lookDecoItem(x, edit, i) {
   const w = lookNum(x.w, 3, 90, 20), st = `left:${lookNum(x.x, -10, 110, 50)}%;top:${lookNum(x.y, -10, 110, 50)}%;width:${w}%;--r:${lookNum(x.r, -180, 180, 0)}deg`;
   let body = '';
   if (x.t === 'stk' && STK[x.art]) body = `<span class="lk-art" style="aspect-ratio:${STK[x.art].ratio}">${stkSVG(x.art)}</span>`;
-  else if (x.t === 'img' && /^data:image\/(png|jpeg|webp|gif);base64,/i.test(x.src || '')) body = `<span class="lk-photo ${x.frame === 'none' ? '' : 'framed'}"><img src="${esc(x.src)}" alt="" draggable="false"></span>`;
+  else if (x.t === 'img' && /^data:image\/(png|jpeg|webp|gif);base64,/i.test(x.src || '')) {
+    const fr = LK_FRAMES[x.frame] ? x.frame : x.frame === 'none' ? 'none' : 'polaroid', car = fr === 'circle' ? 1 : lookNum(x.car, .3, 4, 0) || lookNum(x.ar, .3, 4, 0);
+    const z = lookNum(x.z, 1, 4, 1), ox = lookNum(x.ox, -50, 50, 0), oy = lookNum(x.oy, -50, 50, 0);
+    const img = `<img src="${esc(x.src)}" alt="" draggable="false" ${car ? `style="transform:scale(${z}) translate(${ox}%,${oy}%)"` : ''}>`;
+    body = `<span class="lk-photo f-${fr} ${fr === 'none' ? '' : 'framed'}">${car ? `<span class="lk-crop" style="aspect-ratio:${car}">${img}</span>` : img}${fr === 'tape' ? `<i class="lk-ptape">${stkSVG('tapekraft')}</i>` : ''}</span>`;
+  }
   else if (x.t === 'doodle' && /^[MLQCZ0-9.,\s-]+$/.test(x.path || '') && x.vw > 0 && x.vh > 0) body = `<span class="lk-art" style="aspect-ratio:${x.vw / x.vh}"><svg viewBox="0 0 ${x.vw} ${x.vh}" aria-hidden="true"><path d="${x.path}" fill="none" stroke="${safeColor(x.color || '#2e231b')}" stroke-width="${lookNum(x.size, 1, 30, 4)}" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
   else if (x.t === 'note' && x.text) body = `<span class="lk-note" style="font-family:${lookFontCSS(x.font || 'hand')};color:${safeColor(x.color || '#2e231b')}">${esc(String(x.text).slice(0, 300))}</span>`;
   else if (x.t === 'emoji' && x.text) body = `<span class="lk-emoji">${esc(String(x.text).slice(0, 8))}</span>`;
@@ -166,4 +172,14 @@ function lookEnvelope(root, d) {
     lookDress(sh, sh?.querySelector('.jr-paper'), viewData, JR.pos);
     if (JR.pos === -2) lookEnvelope(document.querySelector('#jr'), viewData);
   };
+}
+
+/* More paragraphs on the final page, each with its own style. */
+const LK_PARA = {normal: 'Normal', big: 'Big', quote: 'Quote', small: 'Small', ps: 'P.S.'};
+function lkEndingMore(d, c) {
+  const L = Array.isArray(d?.endingMore) ? d.endingMore : [];
+  return L.filter(p => p && String(p.text || '').trim()).map(p => {
+    const st = LK_PARA[p.style] ? p.style : 'normal';
+    return `<div class="jr-body lk-more lk-more-${st}">${String(p.text).slice(0, 6000).split(/\n{2,}/).map(par => `<p>${jrInk(par.replace(/\n/g, ' '), c)}</p>`).join('')}</div>`;
+  }).join('');
 }

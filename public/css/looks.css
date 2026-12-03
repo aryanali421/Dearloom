@@ -94,3 +94,20 @@
 .lk-env-dark .jr-env-to{color:#f4e6c8}
 .lk-env .jr-seal .h,.lk-env .bk-seal .h{background:radial-gradient(circle at 34% 30%,var(--seal1),var(--seal2) 55%,var(--seal3))}
 .lk-env .jr-seal,.lk-env .bk-seal{filter:drop-shadow(0 6px 10px color-mix(in srgb,var(--seal3) 70%,transparent))}
+.lk-more{margin-top:1.1em}
+.lk-more p{margin:0 0 .8em}
+.lk-more-big{font-size:1.3em;line-height:1.35}
+.lk-more-quote{font-style:italic;border-left:2px solid color-mix(in srgb,var(--ink) 35%,transparent);padding-left:1em;font-size:1.1em}
+.lk-more-small{font-size:.86em;opacity:.85}
+.lk-more-ps{font-family:'Caveat','Segoe Script',cursive;font-size:1.25em;rotate:-1deg}
+.lk-more-ps p:first-child:before{content:'P.S. ';font-weight:600}
+.lk-crop{display:block;width:100%;overflow:hidden;position:relative}
+.lk-crop img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:50% 50%}
+.lk-photo.f-plain{background:#fff;padding:4%;box-shadow:0 5px 14px rgba(40,25,15,.25)}
+.lk-photo.f-round{padding:0;background:none;box-shadow:0 6px 16px rgba(40,25,15,.3);border-radius:14px;overflow:hidden}
+.lk-photo.f-round img,.lk-photo.f-round .lk-crop{border-radius:14px}
+.lk-photo.f-circle{padding:0;background:none;border-radius:50%;overflow:hidden;box-shadow:0 0 0 5px #fff,0 8px 18px rgba(40,25,15,.3)}
+.lk-photo.f-tape{background:#fff;padding:4% 4% 6%;box-shadow:0 5px 14px rgba(40,25,15,.25);position:relative}
+.lk-photo.f-tape .lk-ptape{position:absolute;left:30%;top:-8%;width:40%;rotate:-4deg;display:block}
+.lk-photo.f-tape .lk-ptape svg{width:100%;display:block}
+.lk-photo.f-none{padding:0;background:none;box-shadow:none}

@@ -28,15 +28,17 @@ async function kpPush() {
   let fin; KP.busyRun = new Promise(r => { fin = r; }); try { return await kpPushOnce(); } finally { fin(); }
 }
 async function kpPushOnce() {
+  if (!draft || draft._idb) return;
   KP.busy = true; kpStatus('Saving to your account…', 'busy');
   try {
     const r = await api('save', {id: draft._sid || null, data: draft, autosave: true});
     if (draft._sid !== r.id) { draft._sid = r.id; save(); }
-    id = r.id; KP.tries = 0;
+    id = r.id; KP.tries = 0; KP.err = '';
     try { localStorage.removeItem('unfoldDirty'); } catch (e) {}
     kpStatus('Saved to your account', 'ok');
   } catch (e) {
     if (/Forbidden/.test(e.message) && draft._sid) { delete draft._sid; id = null; save(); KP.busy = false; return kpPush(); }
+    KP.err = e.message;
     if (!session) { kpStatus('Saved on this device'); }
     else { KP.tries++; kpStatus('Saved on this device · retrying…', 'warn'); clearTimeout(KP.retry); KP.retry = setTimeout(kpPush, Math.min(60000, 5000 * KP.tries)); }
   } finally {
@@ -117,11 +119,12 @@ function kpOffer(sel) {
 async function kpPlayable() {
   const msg = document.querySelector('#kp-msg'); if (msg) msg.textContent = 'Binding your letter into one file…';
   try {
-    const get = async u => { const r = await fetch(u, {cache: 'no-cache'}); if (!r.ok) throw Error('Could not read ' + u); return r.text(); };
+    const get = async u => { let last; for (let k = 0; k < 4; k++) { try { const r = await fetch(u, {cache: k ? 'reload' : 'no-cache'}); if (r.ok) return r.text(); last = Error('Could not read ' + u + ' (' + r.status + ')'); } catch (e) { last = Error('Could not reach ' + u + '. Check your connection and try again.'); } await new Promise(r => setTimeout(r, 600 * (k + 1))); } throw last; };
+    const getAll = async list => { const out = []; for (let i = 0; i < list.length; i += 6) { out.push(...await Promise.all(list.slice(i, i + 6).map(get))); if (msg) msg.textContent = `Binding your letter into one file… ${Math.min(100, Math.round((i + 6) / list.length * 100))}%`; } return out; };
     let html = await get('/letter.html');
     const css = [...html.matchAll(/<link rel="stylesheet" href="(\/css\/[\w.-]+\.css)">/g)].map(m => m[1]);
     const js = [...html.matchAll(/<script src="(\/js\/[\w.-]+\.js)"><\/script>/g)].map(m => m[1]);
-    const cssText = await Promise.all(css.map(get)), jsText = await Promise.all(js.map(get));
+    const cssText = await getAll(css), jsText = await getAll(js);
     css.forEach((f, i) => { html = html.replace(`<link rel="stylesheet" href="${f}">`, () => `<style>/* ${f} */\n${cssText[i]}</style>`); });
     const data = {...kpSrc()}; delete data._sid; delete data.pin;
     const safe = s => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');

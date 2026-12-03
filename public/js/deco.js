@@ -14,8 +14,8 @@ const dcList = (pos = DC.pos, make) => {
   if (pos >= N) return make ? (draft.endingDeco = draft.endingDeco || []) : draft.endingDeco || [];
   const s = draft.scenes[pos]; return make ? (s.deco = s.deco || []) : s.deco || [];
 };
-function mkDecoOpen(pos) {
-  DC.pos = Math.max(-1, Math.min(pos, draft.scenes.length)); DC.sel = -1; DC.mode = 'move'; DC.strokes = [];
+function mkDecoOpen(pos, opt = {}) {
+  DC.pos = Math.max(-1, Math.min(pos, draft.scenes.length)); DC.sel = -1; DC.mode = 'move'; DC.strokes = []; DC.crop = -1;
   document.querySelector('.dc')?.remove();
   document.body.insertAdjacentHTML('beforeend', `<div class="dc" role="dialog" aria-modal="true" aria-label="Decorate this page">
     <div class="dc-top"><button class="dc-pg" data-dc="prev" aria-label="Previous page">‹</button><b class="dc-name"></b><button class="dc-pg" data-dc="next" aria-label="Next page">›</button><span class="mk-grow"></span><button class="primary" data-dc="done">Done</button></div>
@@ -27,13 +27,14 @@ function mkDecoOpen(pos) {
   const root = document.querySelector('.dc');
   root.addEventListener('click', dcClick); root.addEventListener('pointerdown', dcDown);
   root.addEventListener('keydown', dcKey); root.addEventListener('change', dcChange);
-  dcTab('stk'); dcRender();
+  dcTab(opt.photos ? 'photo' : 'stk'); dcRender();
   document.body.classList.add('dc-open');
+  if (opt.photos) dcLift(Number.isFinite(opt.k) ? opt.k : 0);
 }
 function dcClose() {
   dcCommitDoodle();
   document.querySelector('.dc')?.remove(); document.body.classList.remove('dc-open');
-  mkChanged(); if (MK.active) { MK.view = DC.pos; mkGo('stickers', 0); }
+  mkChanged(); if (MK.active) { MK.view = DC.pos; mkGo(MK.step || 'stickers', 0); }
 }
 function dcName(pos) { const N = draft.scenes.length; return pos < 0 ? 'Opening page' : pos >= N ? 'Final letter' : `Chapter ${ROMAN[pos] || pos + 1}${draft.scenes[pos].title ? ' · ' + draft.scenes[pos].title : ''}`; }
 function dcRender() {
@@ -53,7 +54,7 @@ function dcSelect(i) {
   document.querySelectorAll('.dc .lk-di').forEach(el => el.classList.toggle('sel', +el.dataset.i === i));
   const x = dcList()[i], bar = document.querySelector('.dc-selbar');
   if (bar) bar.remove();
-  if (x) document.querySelector('.dc-stage').insertAdjacentHTML('beforeend', `<div class="dc-selbar"><button data-dc="smaller" aria-label="Smaller">−</button><button data-dc="bigger" aria-label="Bigger">＋</button><button data-dc="turnL" aria-label="Turn left">↺</button><button data-dc="turnR" aria-label="Turn right">↻</button><button data-dc="front" aria-label="Bring to front">⬆</button>${x.t === 'img' ? `<button data-dc="frame">${x.frame === 'none' ? 'Add frame' : 'No frame'}</button>` : ''}<button data-dc="dup" aria-label="Duplicate">⧉</button><button data-dc="del" class="danger" aria-label="Remove">🗑</button></div>`);
+  if (x) document.querySelector('.dc-stage').insertAdjacentHTML('beforeend', `<div class="dc-selbar"><button data-dc="smaller" aria-label="Smaller">−</button><button data-dc="bigger" aria-label="Bigger">＋</button><button data-dc="turnL" aria-label="Turn left">↺</button><button data-dc="turnR" aria-label="Turn right">↻</button><button data-dc="front" aria-label="Bring to front">⬆</button>${x.t === 'img' ? `<button data-dc="cropStart">✂ Crop</button><button data-dc="frame">▢ Frame</button>` : ''}<button data-dc="dup" aria-label="Duplicate">⧉</button><button data-dc="del" class="danger" aria-label="Remove">🗑</button></div>`);
 }
 function dcTab(t) {
   if (DC.mode === 'doodle' && t !== 'doodle') dcCommitDoodle();
@@ -164,3 +165,59 @@ function dcCommitDoodle() {
 addEventListener('resize', () => { if (!document.querySelector('.dc')) return; dcCommitDoodle(); dcRender(); });
 
 { const r0 = stkRefresh; stkRefresh = function () { const el = document.querySelector('.stk-picker'); if (el?.dataset.pick === 'dcAddStk') { el.outerHTML = stkPicker('dcAddStk', []); return; } return r0.apply(this, arguments); }; }
+
+/* ---------- Editing photos ---------- */
+/* A chapter's own photo becomes a free photo you can move, crop and frame. */
+function dcLift(k) {
+  const s = draft.scenes[DC.pos]; if (!s) return; const ph = mkPhotos(s); if (!ph[k]) return;
+  if (typeof checkpoint === 'function') checkpoint();
+  const src = ph.splice(k, 1)[0]; mkSetPhotos(s, ph); if (!ph.length && ['photo', 'collage'].includes(s.layout)) s.layout = 'text';
+  const im = new Image(); im.onload = () => { const L = dcList(DC.pos, true); L.push({t: 'img', src, x: 50, y: 34, w: 56, r: -2, ar: +(im.naturalWidth / im.naturalHeight).toFixed(3), frame: 'polaroid'}); save(); dcRender(); dcSelect(L.length - 1); notice('Your photo can now be moved, resized, turned, cropped and framed.'); }; im.src = src;
+}
+function dcPhotoPanel() {
+  const s = draft.scenes[DC.pos], ph = s ? mkPhotos(s) : [], x = dcList()[DC.sel];
+  return `${x && x.t === 'img' ? `<p class="dc-sub">This photo</p><div class="dc-frames">${Object.entries(LK_FRAMES).map(([k, n]) => `<button data-dc="frameSet" data-arg="${k}" class="${(x.frame || 'polaroid') === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <div class="mk-row"><button data-dc="cropStart">${DC.crop === DC.sel ? '✓ Done cropping' : '✂ Crop & zoom'}</button><label class="dc-filebtn">↻ Replace<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-dcreplace></label></div>
+    ${DC.crop === DC.sel ? `<p class="dc-sub">Drag the photo to choose what shows. Zoom:</p><input type="range" min="1" max="3" step="0.05" value="${x.z || 1}" data-dczoom aria-label="Zoom"><div class="dc-frames">${[['', 'Original'], ['1', 'Square'], ['0.75', 'Portrait'], ['1.778', 'Wide']].map(([v, n]) => `<button data-dc="aspect" data-arg="${v}" class="${String(x.car || '') === v ? 'on' : ''}">${n}</button>`).join('')}</div>` : ''}` : ''}
+    ${ph.length ? `<p class="dc-sub">Photos in this chapter’s layout</p><div class="dc-lift">${ph.map((p, k) => `<figure><img src="${esc(p)}" alt=""><button data-dc="lift" data-arg="${k}">Place freely</button></figure>`).join('')}</div>` : ''}
+    <label class="mk-add big"><span>＋ Add a photo</span><small>It lands on the page in a frame; drag it anywhere</small><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-dcfile multiple></label>`;
+}
+function dcRefreshPhotoPanel() { if (document.querySelector('.dc-tabs .on')?.dataset.arg !== 'photo') return; const p = document.querySelector('.dc-panel'); if (p) p.innerHTML = dcPhotoPanel(); }
+{
+  const t0 = dcTab; dcTab = function (t) { t0.apply(this, arguments); if (t === 'photo') dcRefreshPhotoPanel(); };
+  const s0 = dcSelect; dcSelect = function (i) {
+    if (i !== DC.crop) DC.crop = -1; s0.apply(this, arguments);
+    const x = dcList()[i];
+    if (x?.t === 'img' && document.querySelector('.dc-tabs .on')?.dataset.arg !== 'photo' && DC.mode !== 'doodle') dcTab('photo'); else dcRefreshPhotoPanel();
+    document.querySelector('.dc')?.classList.toggle('cropping', DC.crop >= 0);
+  };
+  const c0 = dcClick; dcClick = function (e) {
+    const b = e.target.closest('[data-dc]'), a = b?.dataset.dc, v = b?.dataset.arg, L = dcList(DC.pos, true), x = L[DC.sel];
+    if (a === 'lift') return dcLift(+v);
+    if (a === 'frameSet' && x) { x.frame = v; save(); dcRender(); return; }
+    if (a === 'cropStart' && x) { DC.crop = DC.crop === DC.sel ? -1 : DC.sel; if (DC.crop >= 0 && !x.ar) { const im = new Image(); im.onload = () => { x.ar = +(im.naturalWidth / im.naturalHeight).toFixed(3); save(); dcRender(); }; im.src = x.src; } dcRender(); return; }
+    if (a === 'aspect' && x) { if (v) x.car = +v; else delete x.car; save(); dcRender(); return; }
+    if (a === 'frame' && x) { const ks = Object.keys(LK_FRAMES), i = ks.indexOf(x.frame || 'polaroid'); x.frame = ks[(i + 1) % ks.length]; save(); dcRender(); return; }
+    return c0.apply(this, arguments);
+  };
+  const ch0 = dcChange; dcChange = async function (e) {
+    if (e.target.dataset.dcreplace != null) { const x = dcList()[DC.sel], f = e.target.files[0]; if (!x || !f) return; const src = await new Promise(r => imgShrink(f, r)); if (!src) return; if (typeof checkpoint === 'function') checkpoint(); const im = new Image(); im.onload = () => { x.src = src; x.ar = +(im.naturalWidth / im.naturalHeight).toFixed(3); x.ox = 0; x.oy = 0; save(); dcRender(); }; im.src = src; return; }
+    if (e.target.dataset.dcfile != null) { for (const f of [...e.target.files].slice(0, 4)) { const src = await new Promise(r => imgShrink(f, r)); if (!src) continue; const ar = await new Promise(r => { const im = new Image(); im.onload = () => r(+(im.naturalWidth / im.naturalHeight).toFixed(3)); im.onerror = () => r(0); im.src = src; }); dcAdd({t: 'img', src, w: 34, ar, frame: 'polaroid'}); } e.target.value = ''; return; }
+    return ch0.apply(this, arguments);
+  };
+  /* While cropping, dragging moves the picture inside its frame. */
+  const d0 = dcDown; dcDown = function (e) {
+    const it = e.target.closest('.lk-di.ed'), i = it ? +it.dataset.i : -1;
+    if (DC.crop >= 0 && i === DC.crop && !e.target.dataset?.h) {
+      const x = dcList()[i], r = it.querySelector('.lk-crop')?.getBoundingClientRect(); if (!r) return d0.apply(this, arguments);
+      e.preventDefault(); const sx = e.clientX, sy = e.clientY, ox = x.ox || 0, oy = x.oy || 0, z = x.z || 1;
+      const mv = ev => { x.ox = Math.max(-50, Math.min(50, +(ox + (ev.clientX - sx) / r.width * 100 / z).toFixed(2))); x.oy = Math.max(-50, Math.min(50, +(oy + (ev.clientY - sy) / r.height * 100 / z).toFixed(2))); const im = it.querySelector('.lk-crop img'); if (im) im.style.transform = `scale(${z}) translate(${x.ox}%,${x.oy}%)`; };
+      const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); save(); };
+      addEventListener('pointermove', mv); addEventListener('pointerup', up); return;
+    }
+    return d0.apply(this, arguments);
+  };
+}
+document.addEventListener('input', e => { if (e.target.dataset?.dczoom == null) return; const x = dcList()[DC.sel]; if (!x) return; if (!x.car && !x.ar) x.ar = 1.333; x.z = +e.target.value; const im = document.querySelector(`.dc .lk-di[data-i="${DC.sel}"] .lk-crop img`); if (im) im.style.transform = `scale(${x.z}) translate(${x.ox || 0}%,${x.oy || 0}%)`; clearTimeout(DC.zt); DC.zt = setTimeout(save, 300); });
+/* Clicking a photo in the chapter's own layout offers to make it free. */
+document.addEventListener('click', e => { const fig = e.target.closest('.dc .jr-paper .jr-polaroid, .dc .jr-paper .jr-collage figure'); if (!fig || DC.mode === 'doodle') return; const all = [...document.querySelectorAll('.dc .jr-paper .jr-polaroid, .dc .jr-paper .jr-collage figure')]; const k = all.indexOf(fig); if (k >= 0 && confirm('Move this photo freely on the page? You can then resize, turn, crop and frame it.')) dcLift(k); });

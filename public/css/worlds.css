@@ -33,8 +33,8 @@
 .wd-cafe .jr-layer .win{fill:var(--glow);opacity:calc(.15 + var(--night) * .8)}
 .wd-cafe .jr-layer.near svg{fill:#3a2a20}
 .wd-cafe .fog{inset:0;background:radial-gradient(ellipse at 50% 120%,rgba(230,235,240,.28),transparent 60%),linear-gradient(180deg,rgba(220,228,236,.08),rgba(220,228,236,.2))}
-.wd-cafe .drops{inset:0;background-image:radial-gradient(circle at 30% 30%,rgba(255,255,255,.55) 0 1px,rgba(255,255,255,.12) 1.6px,transparent 2.6px),radial-gradient(circle at 30% 30%,rgba(255,255,255,.45) 0 1.2px,rgba(255,255,255,.1) 2px,transparent 3.4px);background-size:53px 61px,89px 97px;background-position:0 0,23px 41px;opacity:.7;animation:wd-drip 14s linear infinite}
-@keyframes wd-drip{to{background-position:0 61px,23px 138px}}
+.wd-cafe .drops{top:-60px;left:0;right:0;bottom:0;background-image:radial-gradient(circle at 30% 30%,rgba(255,255,255,.55) 0 1px,rgba(255,255,255,.12) 1.6px,transparent 2.6px),radial-gradient(circle at 30% 30%,rgba(255,255,255,.45) 0 1.2px,rgba(255,255,255,.1) 2px,transparent 3.4px);background-size:53px 60px,89px 60px;background-position:0 0,23px 31px;opacity:.7;animation:wd-drip 16s linear infinite;will-change:transform}
+@keyframes wd-drip{to{transform:translateY(60px)}}
 .wd-cafe .bar{background:linear-gradient(90deg,#2a1d16,#4a3424,#2a1d16)}
 .wd-cafe .bar.v{top:0;bottom:0;left:50%;width:clamp(10px,1.4vw,18px);translate:-50% 0}
 .wd-cafe .bar.h{left:0;right:0;top:38%;height:clamp(10px,1.4vw,18px);background:linear-gradient(#2a1d16,#4a3424,#2a1d16)}
@@ -76,7 +76,7 @@
 .wd-stars .jr-layer.mid .obs{fill:color-mix(in srgb,var(--mid) 70%,#000)}
 .wd-stars .jr-layer.mid .slit{fill:var(--glow);opacity:.5}
 
-@media(prefers-reduced-motion:reduce){.wd-frame *,.wd-train .jr-sky,.wd-train .jr-layer{animation:none!important}}
+html.dl-calm .wd-frame *,html.dl-calm .wd-train .jr-sky,html.dl-calm .wd-train .jr-layer{animation:none!important}
 
 /* Openings, effects and atmosphere in every world */
 #jr{--chrome:#f6ecd8;--chrome-soft:rgba(246,236,216,.78)}
@@ -88,3 +88,60 @@
 .mo-arrive .bk-mic{background:rgba(20,14,10,.35);border:1px solid rgba(255,248,236,.4);color:#fff8ec;border-radius:999px;padding:9px 16px}
 .mo-arrive .bk-hint,.mo-arrive .bk-meta{background:rgba(12,9,20,.38);padding:4px 16px;border-radius:999px}
 .mo-arrive .bk-meta{margin-top:10px}
+
+/* By candlelight: a letter travelling along a candlelit mantelpiece */
+.wd-book .jr-sun,.wd-book .jr-clouds{display:none}
+.wd-book .jr-sky{background:radial-gradient(ellipse at 50% 30%,var(--sky2),var(--sky1) 75%)}
+.wd-book .jr-layer.far .shelf{fill:color-mix(in srgb,var(--far) 85%,#000)}
+.wd-book .jr-layer.far .spine.s0{fill:#4a2a1e}.wd-book .jr-layer.far .spine.s1{fill:#2f3a2a}.wd-book .jr-layer.far .spine.s2{fill:#3a2a40}.wd-book .jr-layer.far .spine.s3{fill:#5a4020}
+.wd-book .jr-layer.far svg{opacity:.55}
+.wd-book .jr-layer.mid .mantel{fill:var(--mid)}
+.wd-book .jr-layer.mid .mantel-lip{fill:color-mix(in srgb,var(--mid) 70%,#c08a50)}
+.wd-book .jr-layer.mid .prop{fill:color-mix(in srgb,var(--mid) 60%,#000)}
+.wd-book .jr-layer.mid .prop .sprig{fill:none;stroke:color-mix(in srgb,var(--mid) 50%,#6b8f5a);stroke-width:2}
+.wd-book .jr-layer.mid .frame-in{fill:color-mix(in srgb,var(--glow) 18%,#2a1a10)}
+.wd-book .jr-lamp .wax{fill:#efe1c4}
+.wd-book .jr-lamp .post{stroke:#3a2a1c;stroke-width:1.5;fill:none}
+.wd-book .jr-lamp .flame{fill:transparent;transition:fill 1s .6s}
+.wd-book .jr-lamp.lit .flame{fill:#ffc35c;animation:wd-flame 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes wd-flame{50%{scale:.92 1.08}}
+.wd-candle .warm{inset:0;background:radial-gradient(ellipse 60% 50% at 50% 100%,rgba(255,170,80,.18),transparent 70%);animation:bk-flick 3.2s ease-in-out infinite}
+
+/* Lo-fi Japan: a cosy window over a sleepy town */
+.wd-lofi .jr-clouds span{opacity:calc(.22 - var(--night) * .18)}
+.wd-lofi .jr-layer.far .fuji{fill:color-mix(in srgb,var(--far) 85%,#fff)}
+.wd-lofi .jr-layer.far .fuji .cap{fill:color-mix(in srgb,var(--glow) 55%,#fff)}
+.wd-lofi .jr-layer.far .city{fill:var(--far)}
+.wd-lofi .jr-layer .win{fill:var(--glow);opacity:calc(.2 + var(--night) * .7)}
+.wd-lofi .jr-layer.mid .house rect:not(.win):not(.vend){fill:var(--mid)}
+.wd-lofi .jr-layer.mid .roof{fill:color-mix(in srgb,var(--mid) 70%,#000)}
+.wd-lofi .jr-layer.mid .vend{fill:#cfe8ff;opacity:calc(.25 + var(--night) * .6)}
+.wd-lofi .jr-layer.mid .pole{fill:color-mix(in srgb,var(--mid) 60%,#000)}
+.wd-lofi .jr-layer.mid .wire{fill:none;stroke:color-mix(in srgb,var(--mid) 50%,#000);stroke-width:1.4}
+.wd-lofi .jr-layer.mid .torii{fill:#b8384a;opacity:.85}
+.wd-lofi .jr-lamp.chochin .bulb{fill:#5a2a34;transition:fill 1.2s .6s}
+.wd-lofi .jr-lamp.chochin.lit .bulb{fill:#ff8a6a}
+.wd-lofi .jr-lamp.chochin .band,.wd-lofi .jr-lamp.chochin .post{stroke:#2a1a20;stroke-width:2;fill:none}
+.wd-lofi .jr-layer.near svg{fill:var(--near)}
+.wd-lofi .jr-layer.near .bloom{fill:#f4a6c0;opacity:.85}
+.wd-lofi .jr-layer.near .trunk{fill:none;stroke:#2a1a26;stroke-width:5;stroke-linecap:round}
+.wd-lofi .pane{inset:0;border:clamp(14px,2.6vw,30px) solid #2a1f3a;border-radius:6px;box-shadow:inset 0 0 0 2px #46385e,inset 0 0 60px rgba(20,10,40,.55)}
+.wd-lofi .scan{inset:0;background:repeating-linear-gradient(180deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px);mix-blend-mode:normal}
+.wd-lofi .sill{position:absolute;left:0;right:0;bottom:0;width:100%;height:clamp(36px,7vh,70px)}
+.wd-lofi .cat{position:absolute;right:clamp(16px,6vw,90px);bottom:clamp(26px,5vh,50px);width:clamp(80px,12vw,140px)}
+.wd-lofi .plant{position:absolute;left:clamp(14px,4vw,60px);bottom:clamp(22px,4.4vh,44px);width:clamp(52px,7vw,90px)}
+.wd-lofi .mug{position:absolute;left:clamp(76px,12vw,170px);bottom:clamp(26px,5vh,50px);width:clamp(30px,4vw,48px)}
+.wd-lofi .steam{animation:wd-steam 3s ease-in-out infinite}
+@media(max-width:600px){.wd-lofi .mug{display:none}.wd-lofi .cat{width:70px}}
+
+/* Each world moves in its own way between chapters */
+.wd-book .jr-scene.out-fwd{animation:wd-place .9s cubic-bezier(.55,0,.4,1) both}
+@keyframes wd-place{to{opacity:0;transform:translateY(40px) rotate(-3deg) scale(.94)}}
+.wd-stars .jr-scene.out-fwd{animation:wd-rise .9s cubic-bezier(.55,0,.4,1) both}
+@keyframes wd-rise{to{opacity:0;transform:translateY(-60px) scale(.88)}}
+.wd-seaside .jr-scene.out-fwd{animation:wd-drift .9s cubic-bezier(.55,0,.4,1) both}
+@keyframes wd-drift{to{opacity:0;transform:translateX(-80px) rotate(-4deg)}}
+.wd-seasons .jr-scene.out-fwd{animation:wd-fade .9s ease both}
+@keyframes wd-fade{to{opacity:0;transform:scale(1.04)}}
+.wd-lofi .jr-scene.out-fwd{animation:wd-slip .9s cubic-bezier(.55,0,.4,1) both}
+@keyframes wd-slip{to{opacity:0;transform:translateX(60px) rotate(2deg)}}

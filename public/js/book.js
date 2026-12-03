@@ -9,7 +9,7 @@
 
 const BK = {active: false, pos: -2, busy: false, revealDone: true, timers: [], history: [], seen: new Set(), trans: 'turn', opened: false};
 const BK_TRANS = ['turn', 'slide', 'fade', 'fold', 'rise'];
-const bkReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const bkReduced = () => dlCalm();
 const bkN = () => viewData?.scenes?.length || 0;
 function bkLater(fn, ms) { const t = setTimeout(fn, bkReduced() ? 0 : ms); BK.timers.push(t); return t; }
 function bkClear() { BK.timers.forEach(clearTimeout); BK.timers = []; }
@@ -70,7 +70,7 @@ function bkFxStart() {
   bkFxSize(); cancelAnimationFrame(FX.raf); FX.last = performance.now(); FX.raf = requestAnimationFrame(bkFxLoop);
 }
 function bkFxStop() { cancelAnimationFrame(FX.raf); FX.parts = []; FX.amb = null; }
-function bkFxSize() { if (!FX.cv) return; const dpr = Math.min(matchMedia('(pointer: coarse)').matches ? 1.25 : 1.5, devicePixelRatio || 1); FX.W = innerWidth; FX.H = innerHeight; FX.cv.width = FX.W * dpr; FX.cv.height = FX.H * dpr; FX.g.setTransform(dpr, 0, 0, dpr, 0, 0); }
+function bkFxSize() { if (!FX.cv) return; const dpr = Math.min(matchMedia('(pointer: coarse)').matches ? 1 : 1.5, devicePixelRatio || 1); FX.W = innerWidth; FX.H = innerHeight; FX.cv.width = FX.W * dpr; FX.cv.height = FX.H * dpr; FX.g.setTransform(dpr, 0, 0, dpr, 0, 0); }
 function bkFxAmbient(type, level) { FX.amb = type === 'none' ? null : type; FX.level = level; }
 const R = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
 function fxSpawn(type, o = {}) {
@@ -298,7 +298,7 @@ function bkInner(pos, c) {
   if (p && Array.isArray(p.items)) return {html: jrCanvas(p, c), paper: safeColor(p.paper || '#fffaf0'), canvas: true};
   let h;
   if (pos === -1) h = `<p class="jr-kicker rv" style="--i:0">A letter${d.to ? ' for ' + esc(d.to) : ''}</p><h1 class="jr-title">${jrInk(d.title || 'A letter for you', c)}</h1>${jrFlourish(c)}<div class="jr-body">${rtOr(d.introHtml, d.intro, c)}</div>`;
-  else if (pos >= N) h = `<p class="jr-kicker rv" style="--i:0">The final letter</p><h1 class="jr-title">${jrInk('One last thing…', c)}</h1><div class="jr-body">${rtOr(d.endingHtml, d.ending, c)}</div>${sigBlock(d, c, 'bk')}${jrFlourish(c)}`;
+  else if (pos >= N) h = `<p class="jr-kicker rv" style="--i:0">The final letter</p><h1 class="jr-title">${jrInk('One last thing…', c)}</h1><div class="jr-body">${rtOr(d.endingHtml, d.ending, c)}</div>${lkEndingMore(d, c)}${sigBlock(d, c, 'bk')}${jrFlourish(c)}`;
   else {
     const L = s.layout || 'text', kick = `<p class="jr-kicker rv" style="--i:0">Chapter ${ROMAN[pos] || pos + 1}</p>`;
     if (L === 'quote') h = `${kick}${s.title ? `<p class="jr-quote-title rv" style="--i:1">${esc(s.title)}</p>` : ''}<blockquote class="jr-quote">${rtOr(s.bodyHtml, s.body, c)}</blockquote>`;

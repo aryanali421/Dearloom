@@ -165,3 +165,15 @@ The free-hosting blueprint now creates a service called `dearloom`.
 - **Smoother on phones:** particles drawn at phone resolution, pre-drawn firefly glows, stars twinkle on alternate frames, café raindrops moved by transform. On a quarter-speed test machine: candlelight 30→52 fps, day 25→45, café 22→52.
 - **No more "Local storage full":** the draft lives in IndexedDB (`js/store.js`), so letters with many photos save fine.
 - **Downloads retry** each file and fetch a few at a time, so a shaky connection no longer breaks them. `/letter` (Cloudflare's address for letter.html) is recognised as the reader page.
+
+## v15 (stage 3)
+
+- **Maker:** steps in a side menu (a drawer on phones) with the logo, labelled Undo / Redo / Save points, and a clear save status with Retry. The page no longer jumps to the top after saving, signing or undoing. The live preview fits its box. Loading bar, button spinners and a start-up splash.
+- **Big letters save to your account:** photos and songs upload once, in small pieces (`js/media.js`, `/api/media`), so autosaves only send the words. This fixes "Saved on this device · retrying…".
+- **Final page:** add paragraphs, each Normal, Big, Quote, Small or P.S.
+- **Photos:** replace, or edit on the page: move, resize, turn, crop and zoom, and frame (Polaroid, white border, rounded, circle, taped, none). Chapter photos can be lifted onto the page.
+- **Worlds:** By candlelight, Journey through a day, Seasons, Night sky atlas, Seaside walk and the new Lo-fi Japan, each with its own transition. Train, café and cinema letters open in Day, Lo-fi Japan and Candlelight.
+- **Atmosphere:** strongly recolours every world, can be set per chapter, and comes with ambient sound (rain, fire, waves, crickets, wind) made in the browser (`js/atmos.js`).
+- **Email:** edit the subject, from-name, message and button text on Seal & send.
+- **Tracking:** Scheduled → Sent → Delivered → Opened for every letter, with errors and Try again. My letters has been rebuilt (`js/letters.js`). Delivered comes from Mailjet; Opened is recorded when the recipient opens the link.
+- `server.py` (the old Render backup) has not been updated for photo pieces or tracking. Letters still save there whole, but use Cloudflare.

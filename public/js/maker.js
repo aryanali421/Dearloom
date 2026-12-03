@@ -7,10 +7,17 @@
    device and to your account exactly like before.
    ================================================================== */
 
-const MK_STEPS = [
-  ['start', 'For whom', '✉'], ['write', 'Write', '✎'], ['look', 'Theme & paper', '❦'], ['words', 'Fonts & ink', 'Aa'], ['stickers', 'Stickers', '✿'],
-  ['envelope', 'Envelope', '✳'], ['mood', 'Atmosphere', '☁'], ['music', 'Music', '♫'], ['world', 'Reading world', '☾'], ['finish', 'Finish', '♥']
+/* Five tabs in the order you'd naturally go: who it's for, the words, how it looks, how it feels to read, then send.
+   Look and Feel have sub-tabs for the related choices. */
+const MK_GROUPS = [
+  {k: 'who', n: 'For whom', ic: '✉', d: 'Name and occasion', steps: [['start', 'For whom']]},
+  {k: 'words', n: 'Write', ic: '✎', d: 'Your chapters and final letter', steps: [['write', 'Write']]},
+  {k: 'look', n: 'Look', ic: '❦', d: 'Theme, paper, fonts, stickers', steps: [['look', 'Theme & paper'], ['words', 'Fonts & ink'], ['stickers', 'Stickers']]},
+  {k: 'feel', n: 'Feel', ic: '☾', d: 'World, mood, music, opening', steps: [['world', 'Reading world'], ['mood', 'Atmosphere & sound'], ['music', 'Music'], ['envelope', 'Envelope & opening']]},
+  {k: 'send', n: 'Send', ic: '♥', d: 'Check it and send it', steps: [['finish', 'Review & send']]}
 ];
+const MK_STEPS = MK_GROUPS.flatMap(g => g.steps.map(([k, n]) => [k, n, g.ic, g.k]));
+const mkGroupOf = step => MK_GROUPS.find(g => g.steps.some(s => s[0] === step)) || MK_GROUPS[1];
 const MK_PROMPTS = [
   {k: 'begin', q: 'How did it all begin?', title: 'Where it all began', ph: 'The first time we met, the first thing I noticed…'},
   {k: 'admire', q: 'What do you love most about {to}?', title: 'What I love about you', ph: 'Be specific. The small things count the most.'},
@@ -142,8 +149,11 @@ function mkShell() {
 function mkRail(step) {
   const r = document.querySelector('#mk-rail'); if (!r) return;
   const i = MK_STEPS.findIndex(s => s[0] === step); MK.seen = MK.seen || new Set(); if (step) MK.seen.add(step);
-  r.innerHTML = step ? MK_STEPS.map(([k, n, ic], j) => `<button class="mk-dot ${MK.seen.has(k) && k !== step ? 'done' : ''} ${k === step ? 'here' : ''}" data-act="go" data-arg="${k}" ${k === step ? 'aria-current="step"' : ''}><i aria-hidden="true">${ic}</i><span>${n}</span><em>${j + 1}</em></button>`).join('') : '';
-  const m = document.querySelector('#mk-mob-step'); if (m) m.textContent = step ? `${i + 1} of ${MK_STEPS.length} · ${MK_STEPS[i][1]}` : 'Steps';
+  const G = mkGroupOf(step), gi = MK_GROUPS.indexOf(G);
+  r.innerHTML = step ? MK_GROUPS.map((g, j) => { const here = g === G, seen = g.steps.some(([k]) => MK.seen.has(k));
+    return `<div class="mk-grp ${here ? 'here' : ''}"><button class="mk-dot ${here ? 'here' : ''} ${seen && !here ? 'seen' : ''}" data-act="go" data-arg="${here ? step : g.steps[0][0]}" ${here ? 'aria-current="step"' : ''}><i aria-hidden="true">${j + 1}</i><span><b>${g.n}</b><small>${g.d}</small></span></button>
+      ${here && g.steps.length > 1 ? `<div class="mk-subs">${g.steps.map(([k, n]) => `<button class="mk-sub ${k === step ? 'here' : ''}" data-act="go" data-arg="${k}" ${k === step ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</div>` : ''}</div>`; }).join('') : '';
+  const m = document.querySelector('#mk-mob-step'); if (m) m.textContent = step ? `${G.n}${G.steps.length > 1 ? ' · ' + MK_STEPS[i][1] : ''}` : 'Steps';
 }
 /* A clear save status, with Retry when the account can't be reached. */
 kpStatus = function (t, cls) {
@@ -170,13 +180,15 @@ function mkGo(step, dir) {
   if (prev === 'music' && step !== 'music' && typeof musicActive === 'function' && musicActive()) { stopMusic(); SP.playing = null; }
   SP.obj = null;
   mkShell(); mkRail(step);
-  const i = to, nav = `<div class="mk-actions">${i > 0 ? `<button class="ghost" data-act="go" data-arg="${MK_STEPS[i - 1][0]}" data-dir="-1">← Back</button>` : '<span></span>'}<span class="mk-grow"></span><button class="mk-read" data-act="read">▶ Read it as they will</button>${i < MK_STEPS.length - 1 ? `<button class="primary" data-act="go" data-arg="${MK_STEPS[i + 1][0]}">${i === MK_STEPS.length - 2 ? 'Finish' : 'Continue'} →</button>` : ''}</div>`;
-  mkSwap((MK_VIEW[step] || MK_VIEW.write)() + nav, dir ?? (to >= from ? 1 : -1));
+  const i = to, nav = `<div class="mk-actions">${i > 0 ? `<button class="ghost" data-act="go" data-arg="${MK_STEPS[i - 1][0]}" data-dir="-1">← Back</button>` : '<span></span>'}<span class="mk-grow"></span><button class="mk-read" data-act="read">▶ Read it as they will</button>${i < MK_STEPS.length - 1 ? `<button class="primary" data-act="go" data-arg="${MK_STEPS[i + 1][0]}">${mkNextLabel(i)} →</button>` : ''}</div>`;
+  const G = mkGroupOf(step), tabs = G.steps.length > 1 ? `<nav class="mk-tabs" aria-label="${G.n}">${G.steps.map(([k, n]) => `<button class="mk-tab ${k === step ? 'on' : ''}" data-act="go" data-arg="${k}" ${k === step ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</nav>` : '';
+  mkSwap(tabs + (MK_VIEW[step] || MK_VIEW.write)() + nav, dir ?? (to >= from ? 1 : -1));
   document.querySelector('.mk')?.setAttribute('data-step', step);
   scrollTo({top: dir === 0 ? y : 0, behavior: 'auto'});
   mkPreview();
 }
 
+function mkNextLabel(i) { const a = MK_STEPS[i], b = MK_STEPS[i + 1]; if (!b) return ''; if (b[0] === 'finish') return 'Review & send'; return a[3] === b[3] ? 'Next: ' + b[1] : 'Next: ' + mkGroupOf(b[0]).n; }
 /* ---------- Small building blocks ---------- */
 const mkChips = (f, opts, sel, multi = true) => `<div class="mk-chips" role="group">${opts.map(o => { const on = moodList(sel).includes(o); return `<button type="button" class="mk-chip ${on ? 'on' : ''}" aria-pressed="${on}" data-act="chip" data-f="${f}" data-arg="${esc(o)}" data-multi="${multi}">${esc(o)}</button>`; }).join('')}</div>`;
 const mkHead = (k, q, hint) => `<p class="mk-count">${k}</p><h1 class="mk-q">${q}</h1>${hint ? `<p class="mk-hint">${hint}</p>` : ''}`;
@@ -190,7 +202,7 @@ function mkSetPhotos(s, ph) { s.media = ph[0] || ''; s.kind = ph[0] ? 'image' : 
 
 /* ---------- The steps ---------- */
 const MK_VIEW = {
-  start: () => `<section class="mk-card">${mkHead('Step 1 · For whom', 'Who is this letter for?', 'Their name, and a few words about the occasion. I’ll use these to set the scene, and you can change everything later.')}
+  start: () => `<section class="mk-card">${mkHead('For whom', 'Who is this letter for?', 'Their name, and a few words about the occasion. I’ll use these to set the scene, and you can change everything later.')}
     <div class="mk-two"><label class="mk-field"><span>Their name</span><input class="mk-input" data-f="to" value="${esc(draft.to || '')}" placeholder="e.g. Sam" autocomplete="off" data-autofocus></label>
     <label class="mk-field"><span>Signed by</span><input class="mk-input" data-f="from" value="${esc(draft.from || '')}" placeholder="Your name" autocomplete="off"></label></div>
     <p class="mk-label">They are… <span>pick any</span></p>${mkChips('relation', MK_RELATIONS, draft.relation)}
@@ -201,7 +213,7 @@ const MK_VIEW = {
   write: () => {
     const d = draft, A = mkAuto();
     const sc = d.scenes.map((s, i) => mkSceneCard(s, i)).join('');
-    return `<section class="mk-card wide">${mkHead('Step 2 · Write', `Write it in your own words.`, 'Every chapter becomes a page they turn. Answer the questions, rewrite them, or ask your own. Empty chapters are left out.')}
+    return `<section class="mk-card wide">${mkHead('Write', `Write it in your own words.`, 'Every chapter becomes a page they turn. Answer the questions, rewrite them, or ask your own. Empty chapters are left out.')}
     <article class="mk-sec" data-pos="-1"><div class="mk-sh"><b class="mk-num">✉</b><h2>The opening</h2></div>
       <label class="mk-field"><span>Title on the first page</span><input class="mk-input big" data-f="title" value="${esc(d.title || '')}" placeholder="${esc(A.title)}"></label>
       <label class="mk-field"><span>A few opening words</span>${rtEditor('intro', d.introHtml, d.intro, A.intro, 'mk-rt')}</label>
@@ -223,7 +235,7 @@ const MK_VIEW = {
 
   look: () => {
     const L = lookOf(draft);
-    return `<section class="mk-card wide">${mkHead('Step 3 · Theme & paper', 'Choose a theme, then make it yours.', 'A theme sets the paper, border, fonts, ink, envelope and world together. Change any piece below and the rest stays put.')}
+    return `<section class="mk-card wide">${mkHead('Look · Theme & paper', 'Choose a theme, then make it yours.', 'A theme sets the paper, border, fonts, ink, envelope and world together. Change any piece below and the rest stays put.')}
     <div class="mk-themes">${Object.entries(LOOK_THEMES).map(([k, t]) => `<button type="button" class="mk-theme ${draft.look === k ? 'on' : ''}" aria-pressed="${draft.look === k}" data-act="theme" data-arg="${k}">${mkThemeArt(k)}<b>${t.name}</b><small>${t.blurb}</small></button>`).join('')}</div>
     <p class="mk-label">Paper <span>${Object.keys(LOOK_PAPERS).length} to choose from</span></p>
     <div class="mk-swatches papers">${Object.entries(LOOK_PAPERS).map(([k, p]) => `<button type="button" class="mk-sw paper ${L.paper === k ? 'on' : ''}" aria-pressed="${L.paper === k}" data-act="set" data-f="paper" data-arg="${k}" title="${p.name}"><span class="mk-paper lk-on lk-p-${k}" style="--paper:${p.c};--ink:${p.dark ? '#f1e2bd' : '#2e231b'}"><i></i><i></i><i></i></span><small>${p.name}</small></button>`).join('')}</div>
@@ -235,7 +247,7 @@ const MK_VIEW = {
   words: () => {
     const L = lookOf(draft), sample = esc((draft.to ? `Dear ${draft.to},` : 'Dear you,'));
     const fonts = (f, cur) => `<div class="mk-fonts">${Object.entries(LOOK_FONTS).map(([k, F]) => `<button type="button" class="mk-font ${cur === k ? 'on' : ''}" aria-pressed="${cur === k}" data-act="set" data-f="${f}" data-arg="${k}"><span style="font-family:${F.css}">${f === 'titleFont' ? esc(draft.title || mkAuto().title) : sample}</span><small>${F.name}</small></button>`).join('')}</div>`;
-    return `<section class="mk-card wide">${mkHead('Step 4 · Fonts, ink & signature', 'How should the words look?', 'Pick a handwriting for the letter and a style for the titles. Ink colours work on light and dark papers.')}
+    return `<section class="mk-card wide">${mkHead('Look · Fonts, ink & signature', 'How should the words look?', 'Pick a handwriting for the letter and a style for the titles. Ink colours work on light and dark papers.')}
     <p class="mk-label">Letter writing</p>${fonts('font', L.font)}
     <p class="mk-label">Titles</p>${fonts('titleFont', L.tfont)}
     <p class="mk-label">Ink</p><div class="mk-inks">${LOOK_INKS.map(([c, n]) => `<button type="button" class="mk-ink ${L.ink.toLowerCase() === c ? 'on' : ''}" aria-pressed="${L.ink.toLowerCase() === c}" data-act="set" data-f="ink" data-arg="${c}" title="${n}" aria-label="${n} ink"><span style="background:${c}"></span></button>`).join('')}<label class="mk-ink custom" title="Any colour"><input type="color" value="${esc(L.ink)}" data-f="ink" aria-label="Choose any ink colour"><span>＋</span></label></div>
@@ -247,7 +259,7 @@ const MK_VIEW = {
     const chosen = draft.decor || [], t = LOOK_THEMES[draft.look];
     if (stkTab === 'Emoji') stkTab = t ? STK[t.stickers[0]]?.cat || 'Love' : 'Love';
     const pages = [[-1, 'Opening'], ...draft.scenes.map((s, i) => [i, s.title || `Chapter ${ROMAN[i] || i + 1}`]), [draft.scenes.length, 'Final letter']];
-    return `<section class="mk-card wide">${mkHead('Step 5 · Stickers & decorations', 'Sprinkle a few through it.', 'Choose stickers to scatter across the pages, or decorate any page by hand: drag, resize and turn stickers, photos and doodles.')}
+    return `<section class="mk-card wide">${mkHead('Look · Stickers & decorations', 'Sprinkle a few through it.', 'Choose stickers to scatter across the pages, or decorate any page by hand: drag, resize and turn stickers, photos and doodles.')}
     ${t && t.stickers.length ? `<p class="mk-label">Made for ${t.name}</p><div class="mk-suggest">${t.stickers.map(k => STK[k] ? `<button type="button" class="stk-tile ${chosen.includes(k) ? 'on' : ''}" aria-pressed="${chosen.includes(k)}" data-act="stk" data-arg="${k}" title="${esc(STK[k].name)}">${stkSVG(k)}</button>` : '').join('')}</div>` : ''}
     <p class="mk-label"><b id="mk-stk-n">${chosen.length}</b> of 8 chosen · <span>how many on each page?</span></p>
     <div class="mk-chips">${[['none', 'None'], ['few', 'A few'], ['lots', 'Lots']].map(([k, n]) => `<button type="button" class="mk-chip ${(draft.sprinkle || 'few') === k ? 'on' : ''}" data-act="set" data-f="sprinkle" data-arg="${k}">${n}</button>`).join('')}</div>
@@ -259,7 +271,7 @@ const MK_VIEW = {
 
   envelope: () => {
     const L = lookOf(draft), m = MOOD_MOMENTS[draft.moment] ? draft.moment : 'seal';
-    return `<section class="mk-card wide">${mkHead('Step 6 · Envelope, seal & opening', 'How does it arrive?', 'The envelope and seal they see first, and the little moment that opens it.')}
+    return `<section class="mk-card wide">${mkHead('Feel · Envelope, seal & opening', 'How does it arrive?', 'The envelope and seal they see first, and the little moment that opens it.')}
     <p class="mk-label">Envelope</p><div class="mk-swatches">${Object.entries(LOOK_ENVS).map(([k, e]) => mkSwatch('envelope', k, L.env, e.name, `background:linear-gradient(165deg,${e.c[0]},${e.c[2]})${e.air ? ';box-shadow:inset 0 0 0 4px #fff,inset 0 0 0 7px #c8384a' : ''}`, 'env')).join('')}</div>
     <p class="mk-label">Wax seal</p><div class="mk-swatches">${Object.entries(LOOK_SEALS).map(([k, s]) => mkSwatch('sealColor', k, L.seal, k[0].toUpperCase() + k.slice(1), `background:radial-gradient(circle at 34% 30%,${s[0]},${s[1]} 55%,${s[2]})`, 'seal')).join('')}</div>
     <p class="mk-label">Pressed into the seal</p><div class="mk-marks">${LOOK_MARKS.map(k => { const on = (draft.sealMark || LOOK_THEMES[draft.look]?.mark || '✳') === k; return `<button type="button" class="mk-mark ${on ? 'on' : ''}" aria-pressed="${on}" data-act="set" data-f="sealMark" data-arg="${k}" title="${k === 'A' ? 'Your initial' : k}">${k === 'A' ? esc((String(draft.from || '').trim()[0] || 'A').toUpperCase()) + '<small>initial</small>' : k}</button>`; }).join('')}</div>
@@ -270,7 +282,7 @@ const MK_VIEW = {
 
   mood: () => {
     const at = moodList(draft.atmos).filter(k => MOOD_ATMOS[k]), fx = MOOD_EFFECTS[draft.effect] ? draft.effect : 'none';
-    return `<section class="mk-card wide">${mkHead('Step 7 · Atmosphere & effects', 'Set the mood.', 'The light around the letter, and something drifting through it. Blend up to three atmospheres.')}
+    return `<section class="mk-card wide">${mkHead('Feel · Atmosphere & sound', 'Set the mood.', 'The light around the letter, and something drifting through it. Blend up to three atmospheres.')}
     <p class="mk-label">Atmosphere <span>pick one or blend a few</span></p>
     <div class="mk-grid">${Object.entries(MOOD_ATMOS).map(([k, e]) => `<button type="button" class="mk-tile ${at.includes(k) ? 'on' : ''}" aria-pressed="${at.includes(k)}" data-act="atmos" data-arg="${k}"><span class="mk-atm" style="${atmosSwatch(k)}"></span><b>${e.name}</b><small>for ${e.from.toLowerCase()}</small></button>`).join('')}</div>
     <p class="mk-label">Effect</p>
@@ -283,11 +295,11 @@ const MK_VIEW = {
     </section>`;
   },
 
-  music: () => { SP.obj = null; return `<section class="mk-card wide">${mkHead('Step 8 · Music', 'Choose a song.', 'It starts softly the moment they open the letter. Upload your own and pick exactly where it starts.')}${soundPicker()}</section>`; },
+  music: () => { SP.obj = null; return `<section class="mk-card wide">${mkHead('Feel · Music', 'Choose a song.', 'It starts softly the moment they open the letter. Upload your own and pick exactly where it starts.')}${soundPicker()}</section>`; },
 
   world: () => {
     const w = worldOf(draft);
-    return `<section class="mk-card wide">${mkHead('Step 9 · Reading world', 'Where will they read it?', 'Each world turns your chapters into a little journey. Try any of them, it’s instant.')}
+    return `<section class="mk-card wide">${mkHead('Feel · Reading world', 'Where will they read it?', 'Each world turns your chapters into a little journey. Try any of them, it’s instant.')}
     <div class="mk-worlds">${Object.entries(WORLDS).map(([k, W]) => `<div class="mk-world ${w === k ? 'on' : ''}"><button type="button" class="mk-world-pick" aria-pressed="${w === k}" data-act="set" data-f="world" data-arg="${k}"><span class="mk-wart wa-${k}" aria-hidden="true">${mkWorldArt(k)}</span><b>${W.name}</b><small>${W.blurb}</small></button><button type="button" class="mk-link" data-act="tryWorld" data-arg="${k}">▶ Try it</button></div>`).join('')}</div>
     </section>`;
   },

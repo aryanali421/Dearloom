@@ -178,3 +178,6 @@ The free-hosting blueprint now creates a service called `dearloom`.
 - **Delete letters** in My letters (the letter, its save points and replies; its link stops working).
 - **Tracking:** Scheduled → Sent → Delivered → Opened for every letter, with errors and Try again. My letters has been rebuilt (`js/letters.js`). Delivered comes from Mailjet; Opened is recorded when the recipient opens the link.
 - `server.py` (the old Render backup) has not been updated for photo pieces or tracking. Letters still save there whole, but use Cloudflare.
+
+- **Maker menu:** five tabs in order: For whom → Write → Look (Theme & paper · Fonts & ink · Stickers) → Feel (Reading world · Atmosphere & sound · Music · Envelope & opening) → Send. Sub-tabs show above the card and in the side menu.
+- **Settings kept on deploy** (`keep_vars`), and the server remembers its own address if `PUBLIC_URL` goes missing. Letters that failed to send can still be opened from their link.

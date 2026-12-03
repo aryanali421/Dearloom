@@ -27,7 +27,19 @@ const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').
 const token = (n = 32) => b64url(crypto.getRandomValues(new Uint8Array(n)));
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 const unhex = s => new Uint8Array((s.match(/../g) || []).map(h => parseInt(h, 16)));
-const pub = env => (env.PUBLIC_URL || '').trim().replace(/\/+$/, '');
+/* The site's own address. Set PUBLIC_URL to be explicit; otherwise the address the site is visited on is remembered,
+   so a missing setting can never stop letters from going out. */
+let ORIGIN = '';
+const pub = env => (env.PUBLIC_URL || ORIGIN || '').trim().replace(/\/+$/, '');
+async function rememberOrigin(env, url) {
+  if (env.PUBLIC_URL || ORIGIN === url.origin || /localhost|127\.0\.0\.1/.test(url.hostname) && ORIGIN) return;
+  ORIGIN = url.origin;
+  try { await ready(env); await one(env, "INSERT OR REPLACE INTO settings(k,v) VALUES ('origin',?)", [ORIGIN]); } catch (e) {}
+}
+async function loadOrigin(env) {
+  if (env.PUBLIC_URL || ORIGIN) return;
+  try { ORIGIN = (await one(env, "SELECT v FROM settings WHERE k='origin'")).rows[0]?.v || ''; } catch (e) {}
+}
 
 /* ---------- Turso over HTTPS ---------- */
 function arg(v) {
@@ -68,6 +80,7 @@ async function ready(env) {
   await sql(env, SCHEMA.map(q => [q]));
   for (const col of ['meta TEXT', 'sent_at REAL', 'opened_at REAL', 'opens INTEGER DEFAULT 0', 'mail_id TEXT']) { try { await one(env, 'ALTER TABLE letters ADD COLUMN ' + col); } catch (e) { /* already there */ } }
   await one(env, 'CREATE TABLE IF NOT EXISTS media(hash TEXT, n INTEGER, total INTEGER, owner TEXT, data TEXT, PRIMARY KEY(hash, n))');
+  await one(env, 'CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT)');
   READY = true;
 }
 
@@ -193,7 +206,7 @@ async function sendMail(env, to, subject, html, text, fromName, replyTo) {
 /* Send what's due. Each letter is claimed first ("sending"), so two sweeps can never send it twice.
    A claim older than 15 minutes (a crash mid-send) is picked up again. */
 async function sweep(env) {
-  await ready(env);
+  await ready(env); await loadOrigin(env);
   const t = now();
   const {rows} = await one(env, "SELECT id,owner,recipient,repeat_days,meta,CASE WHEN meta IS NULL THEN data END AS data FROM letters WHERE (status='scheduled' AND due<=?) OR (status='sending' AND CAST(error AS REAL)<?) ORDER BY due LIMIT 10", [t, t - 900]);
   let sent = 0;
@@ -247,7 +260,7 @@ async function handle(path, d, auth, env, ctx) {
   }
   if (path === '/api/open' || path === '/api/reply') {
     const r = (await one(env, 'SELECT id,owner,status,due,meta,data FROM letters WHERE id=?', [String(d.id || '')])).rows[0];
-    need(r && ['published', 'sent', 'scheduled', 'sending'].includes(r.status), 'Letter unavailable');
+    need(r && ['published', 'sent', 'scheduled', 'sending', 'failed'].includes(r.status), 'Letter unavailable');
     need(r.due <= now(), 'This letter is still sealed');
     const m = await metaFor(env, r);
     need(!m.pin || same(m.pin, String(d.pin ?? '')), 'Incorrect access code');
@@ -386,11 +399,12 @@ async function ai(d, env) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url), path = url.pathname;
+    if (path.startsWith('/api/') && !env.PUBLIC_URL && !ORIGIN) ctx.waitUntil(rememberOrigin(env, url));
     try {
       if (request.method === 'GET' && (path === '/api/health' || path === '/api/tick')) {
         if (path === '/api/tick' && env.TICK_KEY && !same(url.searchParams.get('key') || '', env.TICK_KEY)) return json({error: 'Forbidden'}, 403);
         let database = 'turso', sent = 0;
-        try { await ready(env); if (path === '/api/tick') sent = await sweep(env); } catch (e) { database = 'not connected: ' + e.message; }
+        try { await ready(env); await rememberOrigin(env, url); await loadOrigin(env); if (path === '/api/tick') sent = await sweep(env); } catch (e) { database = 'not connected: ' + e.message; }
         return json({ok: true, sent, database, email: mailReady(env) || 'ready', host: 'cloudflare'});
       }
       const mm = path.match(/^\/api\/m\/([a-f0-9]{64})\/(\d{1,3})$/);

@@ -6,6 +6,8 @@
   "name": "dearloom",
   "main": "worker.js",
   "compatibility_date": "2026-11-01",
+  // Keep the settings typed into the Cloudflare dashboard when GitHub deploys.
+  "keep_vars": true,
   // The website: every file in /public is served directly, fast and free.
   "assets": {
     "directory": "./public",

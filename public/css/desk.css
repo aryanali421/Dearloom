@@ -450,3 +450,6 @@ body.dk-mode button.primary:hover{background:linear-gradient(180deg,#b23f55,#7c2
 .hm-card-cta button{white-space:nowrap}
 @media(max-width:1180px){.hm-ex{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(220px,30%);overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px;scrollbar-width:thin}.hm-card{scroll-snap-align:start}}
 @media(max-width:700px){.hm-ex{grid-auto-columns:64%}}
+.dk label,.dk .dk-range{text-transform:none;letter-spacing:normal;font-variant:normal}
+.dk .dk-range{font:400 15px var(--dk-body);color:var(--dk-soft);margin-top:18px}
+.dk-row .dk-chips{flex-wrap:nowrap}

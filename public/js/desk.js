@@ -77,7 +77,7 @@ function dkShell() {
     </aside>
     <div class="dk-main">
       <header class="dk-head"><button class="dk-icon" data-dk="exit" aria-label="Save and close">✕</button><div class="dk-title"><b id="dk-title"></b><small id="dk-state-m" role="status"></small></div><button class="dk-icon" data-dk="menu" aria-label="More" aria-haspopup="menu" aria-expanded="false">⋯</button>
-        <div class="dk-menu" id="dk-menu" role="menu" hidden><button role="menuitem" data-dk="read">▶ Read it as they will</button><button role="menuitem" data-dk="undo">↶ Undo</button><button role="menuitem" data-dk="redo">↷ Redo</button><button role="menuitem" data-dk="save">Save now</button><button role="menuitem" data-dk="history">⟲ Save points</button><button role="menuitem" data-dk="keep">⤓ Keep a copy</button><button role="menuitem" data-dk="fresh">＋ Start a new letter</button></div></header>
+        <div class="dk-menu" id="dk-menu" role="menu" hidden><button role="menuitem" data-dk="read">▶ Read it as they will</button><button role="menuitem" data-dk="undo">↶ Undo</button><button role="menuitem" data-dk="redo">↷ Redo</button><button role="menuitem" data-dk="save">Save now</button><button role="menuitem" data-dk="history">⟲ Save points</button><button role="menuitem" data-dk="keep">⤓ Keep a copy</button><button role="menuitem" data-dk="deskSound">♪ Desk sounds: ${(() => { try { return localStorage.getItem('unfoldDeskSound') === 'off' ? 'off' : 'on'; } catch (e) { return 'on'; } })()}</button><button role="menuitem" data-dk="fresh">＋ Start a new letter</button></div></header>
       <button class="dk-mini" id="dk-mini" data-dk="sheet" aria-label="See your letter"></button>
       <main class="dk-stage" id="dk-stage"></main>
     </div>
@@ -244,7 +244,8 @@ const DK_VIEW = {
       <p class="dk-label">Effect</p><div class="dk-grid">${Object.entries(MOOD_EFFECTS).map(([k, e]) => `<button type="button" class="dk-tile ${fx === k ? 'on' : ''}" data-dk="effect" data-arg="${k}">${fxMini(k)}<b>${e.name}</b></button>`).join('')}</div>
       <p class="dk-label">How much?</p>${dkChips('fxLevelC', ['Gentle', 'Just right', 'Lots'], [{gentle: 'Gentle', normal: 'Just right', lots: 'Lots'}[draft.fxLevel || 'normal']], false)}
       <p class="dk-label">Ambient sound</p>${dkChips('ambC', ['Match the world', ...Object.values(AMB_TYPES), 'No sound'], [(draft.ambient || 'auto') === 'auto' ? 'Match the world' : draft.ambient === 'off' ? 'No sound' : AMB_TYPES[draft.ambient]], false)}
-      <label class="dk-range">Volume <input type="range" min="0" max="0.9" step="0.05" value="${draft.ambientVol ?? .5}" data-f="ambVol"></label>`)}`;
+      <p class="dk-label">Paper sounds <small>the seal, the unfolding, each page turning</small></p><div class="dk-row">${dkChips('paperC', ['On', 'Off'], [draft.paperSound === 'off' ? 'Off' : 'On'], false)}<button class="dk-link" data-dk="paperTry">▶ Hear them</button></div>
+      <label class="dk-range">Ambient volume <input type="range" min="0" max="0.9" step="0.05" value="${draft.ambientVol ?? .5}" data-f="ambVol"></label>`)}`;
   },
 
   music: () => {
@@ -440,6 +441,7 @@ const DK_ACT = {
     else if (f.startsWith('layoutC.')) { const i = +f.slice(8); draft.scenes[i].layout = {Story: 'text', 'Big photo': 'photo', Collage: 'collage', Quote: 'quote'}[v]; }
     else if (f.startsWith('satm.')) { const i = +f.slice(5); draft.scenes[i].atmos = Object.keys(MOOD_ATMOS).find(k => MOOD_ATMOS[k].name === v) || ''; }
     else if (f === 'sprinkleC') draft.sprinkle = v === 'Lots' ? 'lots' : 'few';
+    else if (f === 'paperC') draft.paperSound = v === 'Off' ? 'off' : 'on';
     else if (f === 'fxLevelC') draft.fxLevel = {Gentle: 'gentle', 'Just right': 'normal', Lots: 'lots'}[v];
     else if (f === 'ambC') { draft.ambient = v === 'Match the world' ? 'auto' : v === 'No sound' ? 'off' : Object.keys(AMB_TYPES).find(k => AMB_TYPES[k] === v); if (AMB.on) { ambStop(); } }
     dkTap(); dkChanged(); dkGo(DK.screen, {keep: true});
@@ -462,6 +464,8 @@ const DK_ACT = {
   when: k => { const em = document.querySelector('#dk-to-email'); if (em) DK.email = em.value.trim(); DK.when = k; dkTap(); dkGo('deliver', {keep: true}); },
   login: async (mode, btn) => { await uiWith(btn, mode === 'register' ? 'Creating…' : 'Signing in…', async () => { try { session = await api(mode, {email: document.querySelector('#dk-email').value, password: document.querySelector('#dk-pw').value}); localStorage.setItem('unfoldSession', JSON.stringify(session)); account(); kpQueue(200); notice('Signed in. You’re ready to send.'); dkGo('deliver', {keep: true}); } catch (e) { notice(e.message); } }); },
   seal: (a, btn) => dkSeal(btn),
+  paperTry: () => { const v0 = typeof viewData !== 'undefined' ? viewData : null; viewData = {paperSound: 'on'}; const was = PS.muted; PS.muted = false; ['seal', 'unfold', 'turn'].forEach((k, i) => setTimeout(() => { PS.last[k] = 0; paperSound(k); if (i === 2) { viewData = v0; PS.muted = was; } }, i * 1100)); },
+  deskSound: (a, b) => { let on; try { on = localStorage.getItem('unfoldDeskSound') === 'off'; localStorage.setItem('unfoldDeskSound', on ? 'on' : 'off'); } catch (e) {} b.textContent = on ? '♪ Desk sounds: on' : '♪ Desk sounds: off'; if (on) paperSound('pick', {where: 'desk'}); },
   read: () => dkRead(), keep: () => { kpDownloads(mkPlayable()); }, history: () => kpVersions(),
   save: (a, b) => kpSaveNow(b),
   undo: () => { if (!undoStack.length) return notice('Nothing to undo yet.'); historyStep(true); }, redo: () => { if (!redoStack.length) return notice('Nothing to redo.'); historyStep(false); },

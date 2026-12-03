@@ -139,12 +139,29 @@ def password(p,s): return hashlib.pbkdf2_hmac('sha256',p.encode(),bytes.fromhex(
 SWEEP=threading.Lock()
 def mail_ready():
  if not os.getenv('PUBLIC_URL'): return 'Set PUBLIC_URL to your site address first'
+ if os.getenv('MAILJET_API_KEY') or os.getenv('MAILJET_SECRET_KEY'):
+  if not (os.getenv('MAILJET_API_KEY') and os.getenv('MAILJET_SECRET_KEY')): return 'Mailjet needs both MAILJET_API_KEY and MAILJET_SECRET_KEY'
+  return None if os.getenv('SENDER_EMAIL') else 'Set SENDER_EMAIL to the sender address you verified in Mailjet'
  if os.getenv('BREVO_API_KEY'):
   return None if os.getenv('SENDER_EMAIL') else 'Set SENDER_EMAIL to the sender address you verified in Brevo'
  if os.getenv('SMTP_USER') and os.getenv('SMTP_PASSWORD'): return None
- return 'Email is not set up: add BREVO_API_KEY and SENDER_EMAIL (or SMTP_USER and SMTP_PASSWORD)'
+ return 'Email is not set up: add MAILJET_API_KEY, MAILJET_SECRET_KEY and SENDER_EMAIL (or BREVO_API_KEY, or SMTP_USER and SMTP_PASSWORD)'
+def email_api(): return bool(os.getenv('MAILJET_API_KEY') or os.getenv('BREVO_API_KEY'))
 def send_mail(to,subject,html,text,from_name,reply_to,art_file):
- """Brevo's HTTPS API when BREVO_API_KEY is set (works on hosts that block email ports), else SMTP."""
+ """Mailjet or Brevo over HTTPS (works on hosts that block email ports), else SMTP."""
+ if os.getenv('MAILJET_API_KEY'):
+  import base64
+  msg={'From':{'Email':os.environ['SENDER_EMAIL'],'Name':from_name[:70]},'To':[{'Email':to}],'Subject':subject,'TextPart':text,'HTMLPart':html}
+  if reply_to: msg['ReplyTo']={'Email':reply_to}
+  auth=base64.b64encode((os.environ['MAILJET_API_KEY']+':'+os.environ['MAILJET_SECRET_KEY']).encode()).decode()
+  req=urllib.request.Request(os.getenv('MAILJET_API_URL','https://api.mailjet.com/v3.1/send'),json.dumps({'Messages':[msg]}).encode(),{'Content-Type':'application/json','Authorization':'Basic '+auth})
+  try:
+   with urllib.request.urlopen(req,timeout=30) as res: out=json.load(res)
+  except urllib.error.HTTPError as e:
+   raise RuntimeError('Mailjet said: HTTP %s %s'%(e.code,e.read().decode('utf-8','replace')[:300]))
+  m=(out.get('Messages') or [{}])[0]
+  if m.get('Status')!='success': raise RuntimeError('Mailjet said: '+json.dumps(m.get('Errors') or m)[:300])
+  return
  if os.getenv('BREVO_API_KEY'):
   body={'sender':{'name':from_name[:70],'email':os.environ['SENDER_EMAIL']},'to':[{'email':to}],'subject':subject,'htmlContent':html,'textContent':text}
   if reply_to: body['replyTo']={'email':reply_to}
@@ -178,7 +195,7 @@ def sweep():
      problem=mail_ready()
      if problem: raise RuntimeError(problem)
      data=json.loads(r['data']); url=os.environ['PUBLIC_URL'].rstrip('/')+'/letter.html?letter='+r['id']
-     scene=email_scene(data); brevo=bool(os.getenv('BREVO_API_KEY'))
+     scene=email_scene(data); brevo=email_api()
      html,subject,pre,from_name=render_email(data,url,r['owner'],os.environ['PUBLIC_URL'].rstrip('/')+'/email-art/'+scene+'.jpg' if brevo else 'cid:unfold-art')
      text=f"{data.get('from') or 'Someone'} sealed a letter for you: {data.get('title') or 'A letter for you'}\n\n{pre}\n\nOpen it here: {url}\n"
      send_mail(r['recipient'],subject,html,text,from_name,r['owner'],os.path.join(PUBLIC,'email-art',scene+'.jpg'))
@@ -228,7 +245,7 @@ class Handler(SimpleHTTPRequestHandler):
      data.pop('pin',None); return self.out(data)
     if a=='/api/emailpreview':
      data=d.get('data'); assert isinstance(data,dict),'Invalid letter'
-     html,subject,pre,from_name=render_email(data,(os.getenv('PUBLIC_URL') or 'http://localhost:8000').rstrip('/')+'/letter.html?letter=preview',owner or 'you@example.com','/email-art/'+email_scene(data)+'.jpg')
+     html,subject,pre,from_name=render_email(data,(os.getenv('PUBLIC_URL') or 'http://localhost:8000').rstrip('/')+'/letter.html?preview=1',owner or 'you@example.com','/email-art/'+email_scene(data)+'.jpg')
      return self.out({'html':html,'subject':subject,'preheader':pre,'from':from_name})
     if not owner: return self.out({'error':'Please sign in again.'},401)
     if a=='/api/logout':

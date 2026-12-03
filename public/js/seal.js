@@ -49,7 +49,7 @@ delivery = function () {
       </div>
       <aside class="seal-mail" aria-label="Email preview"><p class="desk-label">What lands in their inbox</p>
         <div class="jr-inbox"><span class="jr-inbox-dot">✳</span><div><b id="mail-from">Dearloom</b><span id="mail-subject"></span><small id="mail-pre"></small></div></div>
-        <iframe id="mail-frame" title="Email preview" sandbox="allow-same-origin"></iframe></aside>
+        <iframe id="mail-frame" title="Email preview" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe></aside>
     </div></div>`;
   app.querySelector('#seal-from').addEventListener('input', () => { clearTimeout(JR.mt); JR.mt = setTimeout(jrMailPreview, 350); });
   jrMailPreview(); scrollTo(0, 0);

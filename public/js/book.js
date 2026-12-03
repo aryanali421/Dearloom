@@ -62,6 +62,7 @@ function bkTop() {
 }
 
 /* ---------- Effects: one particle engine for every mood ---------- */
+const FX_MAX = matchMedia('(pointer: coarse)').matches ? 110 : 180;
 const FX = {cv: null, g: null, W: 0, H: 0, parts: [], amb: null, level: 0, last: 0, raf: 0};
 const FX_COL = {confetti: ['#f2c14e', '#e2506a', '#6aa9e0', '#7fc28a', '#f4a3b4', '#fff1c9'], balloons: ['#e64d5f', '#f2c14e', '#6aa9e0', '#f4a3b4', '#7fc28a'], petals: ['#f4a3b4', '#e7778f', '#ffd3dc'], leaves: ['#c9772f', '#d9a441', '#9a4a2a', '#b8622a'], fireworks: ['#f7d77e', '#f4a3b4', '#9ad0f5', '#b6dba3', '#ffffff']};
 function bkFxStart() {
@@ -69,7 +70,7 @@ function bkFxStart() {
   bkFxSize(); cancelAnimationFrame(FX.raf); FX.last = performance.now(); FX.raf = requestAnimationFrame(bkFxLoop);
 }
 function bkFxStop() { cancelAnimationFrame(FX.raf); FX.parts = []; FX.amb = null; }
-function bkFxSize() { if (!FX.cv) return; const dpr = Math.min(2, devicePixelRatio || 1); FX.W = innerWidth; FX.H = innerHeight; FX.cv.width = FX.W * dpr; FX.cv.height = FX.H * dpr; FX.g.setTransform(dpr, 0, 0, dpr, 0, 0); }
+function bkFxSize() { if (!FX.cv) return; const dpr = Math.min(matchMedia('(pointer: coarse)').matches ? 1.25 : 1.5, devicePixelRatio || 1); FX.W = innerWidth; FX.H = innerHeight; FX.cv.width = FX.W * dpr; FX.cv.height = FX.H * dpr; FX.g.setTransform(dpr, 0, 0, dpr, 0, 0); }
 function bkFxAmbient(type, level) { FX.amb = type === 'none' ? null : type; FX.level = level; }
 const R = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
 function fxSpawn(type, o = {}) {
@@ -97,13 +98,23 @@ function bkFxBurst(type, o = {}) {
   else if (type === 'lanterns') for (let i = 0; i < (big ? 30 : 16); i++) FX.parts.push(fxSpawn('lanterns', {y: H + R(20, 300), fast: true}));
   else if (type === 'fireworks') for (let i = 0; i < (big ? 7 : 4); i++) bkLater(() => FX.parts.push(fxSpawn('fireworks', {big})), i * R(180, 380));
 }
+const FX_GLOW = {};
+function fxGlow(key, r, inner, outer) {
+  if (FX_GLOW[key]) return FX_GLOW[key];
+  const c = document.createElement('canvas'), d = Math.ceil(r * 2); c.width = c.height = d; const g = c.getContext('2d'), gr = g.createRadialGradient(r, r, 0, r, r, r);
+  gr.addColorStop(0, inner); gr.addColorStop(1, outer); g.fillStyle = gr; g.fillRect(0, 0, d, d); return (FX_GLOW[key] = c);
+}
 function bkFxLoop(now) {
   if (!FX.cv || !FX.cv.isConnected) return;
   FX.raf = requestAnimationFrame(bkFxLoop);
+  /* Rest when nothing is happening or the tab is hidden: no repainting an empty screen 60 times a second. */
+  if (document.hidden) { FX.last = now; return; }
+  if (!FX.parts.length && !FX.amb) { if (!FX.clean) { FX.g.clearRect(0, 0, FX.W, FX.H); FX.clean = true; } FX.last = now; return; }
+  FX.clean = false;
   const dt = Math.min(3, (now - FX.last) / 16.67), g = FX.g, W = FX.W, H = FX.H, t = now / 1000; FX.last = now;
   if (FX.amb && !bkReduced()) {
     const rate = {confetti: .25, balloons: .03, petals: .35, leaves: .3, sparkles: .5, fireflies: .12, lanterns: .04, fireworks: .012}[FX.amb] * FX.level;
-    if (Math.random() < rate * dt && FX.parts.length < 260) FX.parts.push(fxSpawn(FX.amb, FX.amb === 'sparkles' ? {} : FX.amb === 'fireworks' ? {} : {}));
+    if (Math.random() < rate * dt && FX.parts.length < FX_MAX) FX.parts.push(fxSpawn(FX.amb, FX.amb === 'sparkles' ? {} : FX.amb === 'fireworks' ? {} : {}));
   }
   g.clearRect(0, 0, W, H);
   for (let i = FX.parts.length - 1; i >= 0; i--) {
@@ -112,8 +123,8 @@ function bkFxLoop(now) {
     else if (p.t === 'balloons') { p.y += p.vy * dt; p.x += Math.sin(t + p.ph) * .5 * dt; g.strokeStyle = 'rgba(240,230,210,.6)'; g.lineWidth = 1; g.beginPath(); g.moveTo(p.x, p.y + p.r * 1.2); g.quadraticCurveTo(p.x - 8, p.y + p.r * 1.2 + 30, p.x + 2, p.y + p.r * 1.2 + 60); g.stroke(); g.fillStyle = p.c; g.beginPath(); g.ellipse(p.x, p.y, p.r, p.r * 1.2, 0, 0, 6.283); g.fill(); g.fillStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.ellipse(p.x - p.r * .35, p.y - p.r * .45, p.r * .2, p.r * .35, .4, 0, 6.283); g.fill(); }
     else if (p.t === 'petals' || p.t === 'leaves') { p.x += (p.vx + Math.sin(t * 1.4 + p.ph) * .8) * dt; p.y += p.vy * dt; p.rot += p.vr * dt + Math.sin(t + p.ph) * .01; g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.fillStyle = p.c; g.beginPath(); if (p.t === 'petals') { g.moveTo(0, -p.s); g.quadraticCurveTo(p.s, 0, 0, p.s); g.quadraticCurveTo(-p.s * .6, 0, 0, -p.s); } else { g.ellipse(0, 0, p.s * 1.2, p.s * .5, 0, 0, 6.283); } g.fill(); g.restore(); }
     else if (p.t === 'sparkles') { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; const k = Math.sin(Math.min(1, p.age / p.max) * Math.PI), s = p.s * k; if (p.age > p.max) { p.life = 0; continue; } g.fillStyle = `rgba(255,226,150,${k})`; g.beginPath(); g.moveTo(p.x, p.y - s * 2); g.quadraticCurveTo(p.x, p.y, p.x + s * 2, p.y); g.quadraticCurveTo(p.x, p.y, p.x, p.y + s * 2); g.quadraticCurveTo(p.x, p.y, p.x - s * 2, p.y); g.quadraticCurveTo(p.x, p.y, p.x, p.y - s * 2); g.fill(); }
-    else if (p.t === 'fireflies') { p.age += dt; p.a += R(-.12, .12) * dt; p.x += Math.cos(p.a) * .45 * dt; p.y += Math.sin(p.a) * .3 * dt; const glow = (.25 + .75 * Math.max(0, Math.sin(t * 2 + p.ph))) * Math.min(1, p.age / 40, p.life / 40); const gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, 10); gr.addColorStop(0, `rgba(255,232,150,${glow})`); gr.addColorStop(1, 'rgba(255,210,120,0)'); g.fillStyle = gr; g.beginPath(); g.arc(p.x, p.y, 10, 0, 6.283); g.fill(); }
-    else if (p.t === 'lanterns') { p.y += p.vy * dt; p.x += Math.sin(t * .6 + p.ph) * .3 * dt; const fl = .8 + .2 * Math.sin(t * 8 + p.ph), s = p.s; const gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, s * 3); gr.addColorStop(0, `rgba(255,190,100,${.35 * fl})`); gr.addColorStop(1, 'rgba(255,170,80,0)'); g.fillStyle = gr; g.beginPath(); g.arc(p.x, p.y, s * 3, 0, 6.283); g.fill(); g.fillStyle = '#f59a3c'; g.beginPath(); g.moveTo(p.x - s * .7, p.y - s); g.lineTo(p.x + s * .7, p.y - s); g.lineTo(p.x + s * .9, p.y + s * .8); g.quadraticCurveTo(p.x, p.y + s * 1.15, p.x - s * .9, p.y + s * .8); g.closePath(); g.fill(); g.fillStyle = `rgba(255,214,130,${fl})`; g.beginPath(); g.moveTo(p.x - s * .45, p.y - s * .8); g.lineTo(p.x + s * .45, p.y - s * .8); g.lineTo(p.x + s * .55, p.y + s * .65); g.quadraticCurveTo(p.x, p.y + s * .9, p.x - s * .55, p.y + s * .65); g.closePath(); g.fill(); }
+    else if (p.t === 'fireflies') { p.age += dt; p.a += R(-.12, .12) * dt; p.x += Math.cos(p.a) * .45 * dt; p.y += Math.sin(p.a) * .3 * dt; const glow = (.25 + .75 * Math.max(0, Math.sin(t * 2 + p.ph))) * Math.min(1, p.age / 40, p.life / 40); g.globalAlpha = Math.max(0, Math.min(1, glow)); g.drawImage(fxGlow('ff', 10, 'rgba(255,232,150,1)', 'rgba(255,210,120,0)'), p.x - 10, p.y - 10); g.globalAlpha = 1; }
+    else if (p.t === 'lanterns') { p.y += p.vy * dt; p.x += Math.sin(t * .6 + p.ph) * .3 * dt; const fl = .8 + .2 * Math.sin(t * 8 + p.ph), s = p.s; g.globalAlpha = .35 * fl; g.drawImage(fxGlow('ln', 30, 'rgba(255,190,100,1)', 'rgba(255,170,80,0)'), p.x - s * 3, p.y - s * 3, s * 6, s * 6); g.globalAlpha = 1; g.fillStyle = '#f59a3c'; g.beginPath(); g.moveTo(p.x - s * .7, p.y - s); g.lineTo(p.x + s * .7, p.y - s); g.lineTo(p.x + s * .9, p.y + s * .8); g.quadraticCurveTo(p.x, p.y + s * 1.15, p.x - s * .9, p.y + s * .8); g.closePath(); g.fill(); g.fillStyle = `rgba(255,214,130,${fl})`; g.beginPath(); g.moveTo(p.x - s * .45, p.y - s * .8); g.lineTo(p.x + s * .45, p.y - s * .8); g.lineTo(p.x + s * .55, p.y + s * .65); g.quadraticCurveTo(p.x, p.y + s * .9, p.x - s * .55, p.y + s * .65); g.closePath(); g.fill(); }
     else if (p.t === 'rocket') { p.y += p.vy * dt; p.vy *= Math.pow(.985, dt); g.fillStyle = '#fff2c8'; g.beginPath(); g.arc(p.x, p.y, 2, 0, 6.283); g.fill(); if (Math.random() < .6) FX.parts.push(fxSpawn('spark', {x: p.x, y: p.y + 4, vx: R(-.3, .3), vy: R(.5, 1.5), c: '#ffcf7a', life: 25, s: 1.2})); if (p.y <= p.ty || p.vy > -1.5) { fxBurstAt(p.x, p.y, p.c, p.big ? 90 : 60, p.big ? 7 : 5); p.life = 0; } }
     else if (p.t === 'spark') { p.age += dt; p.vy += .05 * dt; p.vx *= Math.pow(.985, dt); p.vy *= Math.pow(.985, dt); p.x += p.vx * dt; p.y += p.vy * dt; const a = Math.max(0, 1 - p.age / p.life); g.globalAlpha = a; g.fillStyle = p.c; g.beginPath(); g.arc(p.x, p.y, p.s, 0, 6.283); g.fill(); g.globalAlpha = 1; if (p.age >= p.life) p.life = 0; }
   }
@@ -344,7 +355,7 @@ function bkExtras(pos) {
   const ch = String(s?.choices || '').split(',').map(Number).filter(n => n >= 1 && n <= N && n !== pos + 1);
   if (ch.length) h += `<div class="bk-paths">${ch.map(n => `<button class="bk-btn" onclick="bkGo(${n - 1})">${esc(d.scenes[n - 1].title || 'Chapter ' + n)} ↗</button>`).join('')}</div>`;
   if (pos === -1) h += `<button class="bk-btn primary big" onclick="bkNext()">Turn the page <span aria-hidden="true">→</span></button>`;
-  if (pos >= N) h += `${viewId ? jrReplyBox() : ''}<div class="bk-end"><button class="bk-btn" onclick="bkGo(N_PREV())">← Previous page</button><button class="bk-btn" onclick="jrReplay()">↻ Read it again</button>${!readerRoute ? '<button class="bk-btn" onclick="leaveReader()">Back to editing</button>' : ''}</div>`;
+  if (pos >= N) h += `<div class="bk-end"><button class="bk-btn" onclick="bkGo(N_PREV())">← Previous page</button><button class="bk-btn" onclick="jrReplay()">↻ Read it again</button><button class="bk-btn" onclick="safeKeep()">⤓ Keep this letter</button>${!readerRoute ? '<button class="bk-btn" onclick="leaveReader()">Back to editing</button>' : ''}</div>`;
   ex.innerHTML = h;
 }
 const N_PREV = () => bkN() - 1;

@@ -123,3 +123,37 @@ Some internal names stay the same on purpose, so nothing you've saved is lost:
 - the browser storage keys
 
 The free-hosting blueprint now creates a service called `dearloom`.
+
+## v15 (stage 1): smooth, safe and fixed
+
+- **Smoother reading:** the reader went from about 33 to 60 frames per second. Blur and blending effects were swapped for look-alikes that don't slow the browser, and the sparkle effects rest when nothing is moving.
+- **Fail-safes:** a letter can no longer end on a blank screen.
+  - Opening a link shows "Opening your letter…" straight away, and keeps retrying while the free server wakes up.
+  - If the animated reader fails or draws nothing, the same letter appears as a simple, readable page with a button to try again.
+  - Odd or old letter data is tidied before reading.
+  - A damaged saved draft is set aside instead of stopping the app.
+  - Older phone browsers get the newer features they're missing (`compat.js`).
+- **Email preview:** "Break the seal" inside the preview now opens your letter in a new tab instead of breaking the preview.
+- **Final page:** "Write back" is gone. "Keep this letter" downloads the letter being read, as a playable file or a PDF.
+
+## v15 (stage 1b): moved to Cloudflare
+
+- `worker.js` is the new server (Cloudflare Workers). It does everything `server.py` did, with the same API, so the website is unchanged.
+- Scheduled letters are sent by Cloudflare's built-in timer every 5 minutes (`wrangler.jsonc`), whether or not anyone has the site open. A letter is claimed before sending, so it can never go out twice; repeating letters are rescheduled.
+- Passwords use a new format with a secret `PEPPER`. Old Render accounts need re-creating (see DEPLOY.md).
+- Saving the questions twice quickly no longer creates a duplicate letter.
+- `server.py` stays as a backup (`DEPLOY-render.md`).
+- Setup: see DEPLOY.md.
+
+## v15 (stage 2): one letter maker, themes and reading worlds
+
+- **One letter maker** (`js/maker.js`, `css/maker.css`) replaces both the questions and the studio. Ten steps you can jump between: For whom, Write, Theme & paper, Fonts & ink, Stickers, Envelope, Atmosphere, Music, Reading world, Finish. A live preview shows the real page as it will be read. Undo, redo, save points, Save and autosave all work as before.
+- **Smart defaults:** the occasion and feeling pick a theme, effect, opening moment and world until you change them yourself.
+- **Writing:** twelve question prompts, ask your own question, blank chapters, reorder, remove with undo, up to four photos per chapter, page styles (story, big photo or collage, quote), hidden notes, sign-off, signature, and optional AI help when signed in. Empty chapters are left out when you send.
+- **Looks** (`js/looks.js`, `css/looks.css`): 8 themes, 17 papers, 13 borders, 9 fonts (separate title font), 10 inks plus any colour, 9 envelopes, 7 seal colours, 8 seal marks (including your initial). They apply in every reader, the downloaded copy and the email-opened letter.
+- **Stickers:** about 40 new ones (vintage post, garden, seaside, night sky, doodles, words, tapes), bigger on the page and no longer clipped. Up to 8 to sprinkle, with None, A few or Lots.
+- **Decorate mode** (`js/deco.js`): place stickers, emoji, photos, doodles and handwritten notes on any page. Drag, resize, turn, duplicate and bring to front, with keyboard nudging. Placement matches the reader exactly.
+- **Reading worlds** (`js/worlds.js`, `css/worlds.css`): Book by candlelight, Journey through a day (the original), Seasons through a year, Night sky atlas, Seaside walk, Train window, Rainy café window, Old cinema reel.
+- **Everything plays in every world:** all five opening moments (wax seal, birthday candles with the microphone, ribbon, firework, lantern), every effect, the atmosphere and the big finale burst work in all eight worlds (`js/moments.js`).
+- Older letters still open as before. Half-finished answers from the old questions carry over into the maker.
+- Start-up code moved to `js/start.js`, which loads last.

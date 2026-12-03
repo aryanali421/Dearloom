@@ -355,7 +355,7 @@ function jrPaint(pos) {
   const ch = String(s?.choices || '').split(',').map(Number).filter(n => n >= 1 && n <= N && n !== pos + 1);
   if (ch.length) extras += `<div class="jr-paths"><p class="jr-kick-out">Choose your path</p>${ch.map(n => `<button class="jr-btn" onclick="jrGo(${n - 1})">${esc(d.scenes[n - 1].title || 'Chapter ' + n)} ↗</button>`).join('')}</div>`;
   if (pos === -1) extras += `<button class="jr-btn primary big" onclick="jrNext()">Begin the journey <span aria-hidden="true">→</span></button>`;
-  if (pos >= N) extras += `${viewId ? jrReplyBox() : ''}<div class="jr-end-actions"><button class="jr-btn" onclick="jrBack()">← Previous chapter</button><button class="jr-btn" onclick="jrReplay()">↻ Read it again</button>${!readerRoute ? '<button class="jr-btn" onclick="leaveReader()">Back to the studio</button>' : ''}</div>`;
+  if (pos >= N) extras += `<div class="jr-end-actions"><button class="jr-btn" onclick="jrBack()">← Previous chapter</button><button class="jr-btn" onclick="jrReplay()">↻ Read it again</button><button class="jr-btn" onclick="safeKeep()">⤓ Keep this letter</button>${!readerRoute ? '<button class="jr-btn" onclick="leaveReader()">Back to the studio</button>' : ''}</div>`;
 
   const step = Math.round(Math.min(60, Math.max(14, 2800 / Math.max(1, c.i))));
   stage.innerHTML = `<div class="jr-scene"><article class="jr-sheet" style="--paper:${paper};--ink:${ink};--font:${jrFont(d.font)};--step:${step}ms"><div class="jr-paper ${isCanvas ? 'is-canvas' : ''} ${d.font === 'cursive' ? 'is-hand' : ''}">${inner}</div><i class="jr-flap top"></i><i class="jr-flap bottom"></i></article><div class="jr-extras">${extras}</div></div>`;
@@ -457,7 +457,7 @@ delivery = function () {
     <p id="notice" class="notice"></p></div>
     <div class="jr-mail"><div class="eyebrow">What lands in their inbox</div>
       <div class="jr-inbox"><span class="jr-inbox-dot">✳</span><div><b id="mail-from">Dearloom</b><span id="mail-subject"></span><small id="mail-pre"></small></div></div>
-      <iframe id="mail-frame" title="Email preview" sandbox="allow-same-origin"></iframe></div></div></section>`;
+      <iframe id="mail-frame" title="Email preview" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe></div></div></section>`;
   app.querySelector('.panel').addEventListener('input', () => { clearTimeout(JR.mt); JR.mt = setTimeout(jrMailPreview, 350); });
   jrMailPreview();
 };
@@ -467,7 +467,8 @@ async function jrMailPreview() {
   try {
     const r = await api('emailpreview', {data: lite});
     f.onload = () => { try { f.style.height = f.contentDocument.documentElement.scrollHeight + 'px'; } catch (e) {} };
-    f.srcdoc = r.html;
+    /* Links in the preview open the letter preview in a new tab, never inside this little window. */
+    f.srcdoc = r.html.replace(/<head>/i, '<head><base target="_blank">');
     document.querySelector('#mail-from').textContent = r.from;
     document.querySelector('#mail-subject').textContent = r.subject;
     document.querySelector('#mail-pre').textContent = r.preheader;

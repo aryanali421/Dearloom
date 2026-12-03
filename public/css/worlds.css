@@ -1,0 +1,90 @@
+/* ==================================================================
+   Dearloom (v15 stage 2) · Reading worlds
+   ================================================================== */
+.wd-frame{position:absolute;inset:0;z-index:3;pointer-events:none}
+.wd-frame i{position:absolute;display:block}
+
+/* Seasons: trees take the colour of the season */
+.wd-seasons .jr-layer.mid .tree rect{fill:var(--near)}
+.wd-seasons .jr-layer.mid .crown{fill:color-mix(in srgb,var(--glow) 18%,var(--mid));opacity:.95}
+
+/* Seaside */
+.wd-seaside .jr-layer.far .sea{fill:var(--far)}
+.wd-seaside .jr-layer.far .glint{fill:none;stroke:color-mix(in srgb,var(--glow) 70%,transparent);stroke-width:1.4;stroke-linecap:round;opacity:.55}
+.wd-seaside .jr-layer.far .lighthouse{fill:color-mix(in srgb,var(--far) 55%,#000)}
+.wd-seaside .jr-layer.far .beam{fill:var(--glow);opacity:calc(.3 + var(--night) * .7)}
+.wd-seaside .jr-layer.far .sail{fill:color-mix(in srgb,var(--glow) 60%,var(--far))}
+.wd-seaside .jr-layer.mid .fence{fill:color-mix(in srgb,var(--mid) 60%,#000)}
+.wd-seaside .jr-layer.near .grass{fill:none;stroke:color-mix(in srgb,var(--near) 70%,#2a3a1a);stroke-width:1.6;stroke-linecap:round}
+.wd-seaside .jr-layer.near svg{fill:var(--near)}
+
+/* Train window: wooden frame, curtains, a gentle rock */
+.wd-train .pane{inset:0;border:clamp(18px,3.6vw,44px) solid #3b2618;border-radius:clamp(24px,5vw,60px);box-shadow:inset 0 0 0 3px #6a4428,inset 0 0 40px rgba(0,0,0,.45),0 0 0 200px #2a1a10}
+.wd-train .curtain{top:0;bottom:0;width:clamp(30px,7vw,90px);background:repeating-linear-gradient(90deg,#7a2c3c 0 10px,#8e3a4a 10px 18px,#6a2433 18px 24px);box-shadow:0 0 18px rgba(0,0,0,.5)}
+.wd-train .curtain.l{left:0;border-radius:0 0 60% 0;clip-path:polygon(0 0,100% 0,60% 55%,100% 100%,0 100%)}
+.wd-train .curtain.r{right:0;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,40% 55%)}
+.wd-train .sill{left:0;right:0;bottom:0;height:clamp(16px,3vh,30px);background:linear-gradient(#5a3a22,#3b2618);box-shadow:0 -4px 10px rgba(0,0,0,.35)}
+.wd-train.wd-moving .jr-layer{transition-duration:2.9s}
+.wd-train .jr-sky,.wd-train .jr-layer{animation:wd-rock 3.2s ease-in-out infinite}
+@keyframes wd-rock{0%,100%{translate:0 0}50%{translate:0 1.5px}}
+.wd-train .jr-layer.mid svg rect{fill:color-mix(in srgb,var(--mid) 55%,#000)}
+
+/* Rainy café window */
+.wd-cafe .jr-layer .win{fill:var(--glow);opacity:calc(.15 + var(--night) * .8)}
+.wd-cafe .jr-layer.near svg{fill:#3a2a20}
+.wd-cafe .fog{inset:0;background:radial-gradient(ellipse at 50% 120%,rgba(230,235,240,.28),transparent 60%),linear-gradient(180deg,rgba(220,228,236,.08),rgba(220,228,236,.2))}
+.wd-cafe .drops{inset:0;background-image:radial-gradient(circle at 30% 30%,rgba(255,255,255,.55) 0 1px,rgba(255,255,255,.12) 1.6px,transparent 2.6px),radial-gradient(circle at 30% 30%,rgba(255,255,255,.45) 0 1.2px,rgba(255,255,255,.1) 2px,transparent 3.4px);background-size:53px 61px,89px 97px;background-position:0 0,23px 41px;opacity:.7;animation:wd-drip 14s linear infinite}
+@keyframes wd-drip{to{background-position:0 61px,23px 138px}}
+.wd-cafe .bar{background:linear-gradient(90deg,#2a1d16,#4a3424,#2a1d16)}
+.wd-cafe .bar.v{top:0;bottom:0;left:50%;width:clamp(10px,1.4vw,18px);translate:-50% 0}
+.wd-cafe .bar.h{left:0;right:0;top:38%;height:clamp(10px,1.4vw,18px);background:linear-gradient(#2a1d16,#4a3424,#2a1d16)}
+.wd-cafe:before{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;border:clamp(16px,3vw,36px) solid #2a1d16;box-shadow:inset 0 0 0 3px #4a3424,inset 0 0 50px rgba(0,0,0,.5)}
+.wd-cafe .cup{position:absolute;left:clamp(16px,4vw,60px);bottom:clamp(10px,2vh,24px);width:clamp(70px,11vw,130px)}
+.wd-cafe .steam{animation:wd-steam 3s ease-in-out infinite}
+@keyframes wd-steam{0%,100%{opacity:.2;translate:0 2px}50%{opacity:.7;translate:0 -3px}}
+@media(max-width:600px){.wd-cafe .cup{display:none}.wd-cafe .bar.h{top:18%}}
+
+/* Old cinema reel */
+.wd-cinema .jr-sun,.wd-cinema .jr-clouds{display:none}
+.wd-cinema .jr-sky{background:radial-gradient(ellipse at 50% 0,#5a4030 0,#1a120c 60%,#0c0806)}
+.wd-cinema .beam{left:50%;top:-10%;width:140%;height:120%;translate:-50% 0;background:conic-gradient(from 166deg at 50% 0,transparent 0deg,rgba(255,236,200,.12) 10deg,rgba(255,236,200,.18) 14deg,rgba(255,236,200,.12) 18deg,transparent 28deg);mix-blend-mode:screen}
+.wd-cinema .strip{top:-60px;bottom:-60px;width:clamp(26px,4vw,48px);background:#0c0806 repeating-linear-gradient(180deg,transparent 0 10px,#d9c9a8 10px 26px,transparent 26px 40px) center/14px 40px no-repeat;background-repeat:repeat-y;animation:wd-reel 1.2s linear infinite;opacity:.85}
+.wd-cinema .strip.l{left:0}.wd-cinema .strip.r{right:0}
+@keyframes wd-reel{to{translate:0 40px}}
+.wd-cinema .grain{inset:-50%;background-image:radial-gradient(rgba(255,240,210,.09) 1px,transparent 1.4px),radial-gradient(rgba(0,0,0,.25) 1px,transparent 1.4px);background-size:7px 9px,11px 13px;animation:wd-grain .5s steps(4) infinite;opacity:.6}
+@keyframes wd-grain{25%{translate:-3% 2%}50%{translate:2% -3%}75%{translate:-2% -1%}}
+.wd-cinema .flick{inset:0;background:rgba(255,240,210,.04);animation:wd-flick .18s steps(2) infinite}
+@keyframes wd-flick{50%{opacity:.3}}
+.wd-cinema .jr-paper{filter:sepia(.28)}
+.wd-cinema .jr-paper img{filter:sepia(.5) contrast(1.05)}
+.wd-cinema.wd-cut .wd-cinema .flick,.wd-cinema.wd-cut .flick{animation:wd-cut .9s ease both,wd-flick .18s steps(2) infinite}
+@keyframes wd-cut{0%{background:rgba(255,240,210,0)}20%{background:rgba(255,240,210,.5)}35%{background:rgba(0,0,0,.6)}100%{background:rgba(255,240,210,.04)}}
+@media(max-width:600px){.wd-cinema .strip{width:18px;background-size:8px 40px}}
+
+/* Night sky atlas */
+.wd-stars .jr-clouds{display:none}
+.wd-atlas{background:repeating-radial-gradient(circle at 50% 130%,transparent 0 120px,rgba(201,170,100,.06) 120px 121px),repeating-conic-gradient(from 0deg at 50% 130%,transparent 0 9deg,rgba(201,170,100,.05) 9deg 9.15deg)}
+.wd-const{position:absolute;inset:0;width:100%;height:100%}
+.wd-const .ln{stroke:rgba(230,215,170,.0);stroke-width:1.3;stroke-dasharray:3 5;transition:stroke 1.6s .8s}
+.wd-const .ln.lit{stroke:rgba(230,215,170,.6)}
+.wd-const .st path{fill:rgba(255,246,220,.35);transition:fill 1.2s .6s}
+.wd-const .st .halo{fill:rgba(255,236,190,.0);transition:fill 1.2s .6s}
+.wd-const .st.lit path{fill:#fff1c4}
+.wd-const .st.lit .halo{fill:rgba(255,236,190,.12)}
+.wd-const .st.here .halo{fill:rgba(255,236,190,.26);animation:wd-pulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes wd-pulse{50%{scale:1.5;opacity:.5}}
+.wd-stars .jr-layer.mid .obs{fill:color-mix(in srgb,var(--mid) 70%,#000)}
+.wd-stars .jr-layer.mid .slit{fill:var(--glow);opacity:.5}
+
+@media(prefers-reduced-motion:reduce){.wd-frame *,.wd-train .jr-sky,.wd-train .jr-layer{animation:none!important}}
+
+/* Openings, effects and atmosphere in every world */
+#jr{--chrome:#f6ecd8;--chrome-soft:rgba(246,236,216,.78)}
+#jr .mo-fx{z-index:3}
+#jr.mo-front .mo-fx{z-index:5}
+#jr .mo-atm{z-index:auto}
+.mo-arrive{margin:auto;display:flex;flex-direction:column;align-items:center;text-align:center;color:var(--chrome)}
+.mo-arrive .bk-for,.mo-arrive .bk-kick,.mo-arrive .bk-hint,.mo-arrive .bk-meta{text-shadow:0 2px 14px rgba(10,8,20,.55),0 1px 3px rgba(10,8,20,.5)}
+.mo-arrive .bk-mic{background:rgba(20,14,10,.35);border:1px solid rgba(255,248,236,.4);color:#fff8ec;border-radius:999px;padding:9px 16px}
+.mo-arrive .bk-hint,.mo-arrive .bk-meta{background:rgba(12,9,20,.38);padding:4px 16px;border-radius:999px}
+.mo-arrive .bk-meta{margin-top:10px}

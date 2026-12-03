@@ -108,6 +108,4 @@ home = function () {
   scrollTo(0, 0);
 };
 
-/* ---------- Start ---------- */
-account();
-{ const link = new URLSearchParams(location.search).get('letter'); if (window.UNFOLD_EMBED) preview(window.UNFOLD_EMBED); else if (link && /^[\w-]+$/.test(link)) openLink(link); else if (readerRoute) preview(demo); else home(); }
+/* Start-up moved to start.js, which loads last. */

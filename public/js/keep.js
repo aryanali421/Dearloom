@@ -24,7 +24,10 @@ function kpQueue(delay = 1400) {
 }
 async function kpPush() {
   if (!session) return;
-  if (KP.busy) { KP.again = true; return; }
+  if (KP.busy) { KP.again = true; return KP.busyRun; }
+  let fin; KP.busyRun = new Promise(r => { fin = r; }); try { return await kpPushOnce(); } finally { fin(); }
+}
+async function kpPushOnce() {
   KP.busy = true; kpStatus('Saving to your account…', 'busy');
   try {
     const r = await api('save', {id: draft._sid || null, data: draft, autosave: true});
@@ -98,8 +101,10 @@ async function kpRestore(i) {
 async function kpDelete(i) { const v = KP.list[i]; if (!confirm(`Delete the save point “${v.label}”? This can’t be undone.`)) return; try { await api('deleteversion', {id: draft._sid, version: v.id}); kpVersions(); } catch (e) { notice(e.message); } }
 
 /* ---------- Keep a copy (no account needed) ---------- */
-const kpSlug = () => (draft.title || 'letter').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'letter';
-function kpDownloads() {
+const kpSrc = () => KP.src || draft;
+const kpSlug = () => (kpSrc().title || 'letter').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'letter';
+function kpDownloads(d) {
+  KP.src = d || draft;
   kpModal('Keep a copy', 'No account needed', `<div class="kp-choices">
     <button class="kp-choice" onclick="kpPlayable()"><span class="kp-ic" aria-hidden="true">✉</span><b>Playable letter</b><small>One file that opens in any web browser, exactly like the real thing: the openings, effects, music and every page. Send it, put it on a USB stick, keep it forever.</small><i>Download .html</i></button>
     <button class="kp-choice" onclick="kpClose();kpPDF()"><span class="kp-ic" aria-hidden="true">▤</span><b>PDF to print</b><small>Every page laid out on paper, with photos, your signature and hidden notes. In the print window, choose “Save as PDF”.</small><i>Make the PDF</i></button>
@@ -118,11 +123,11 @@ async function kpPlayable() {
     const js = [...html.matchAll(/<script src="(\/js\/[\w.-]+\.js)"><\/script>/g)].map(m => m[1]);
     const cssText = await Promise.all(css.map(get)), jsText = await Promise.all(js.map(get));
     css.forEach((f, i) => { html = html.replace(`<link rel="stylesheet" href="${f}">`, () => `<style>/* ${f} */\n${cssText[i]}</style>`); });
-    const data = {...draft}; delete data._sid; delete data.pin;
+    const data = {...kpSrc()}; delete data._sid; delete data.pin;
     const safe = s => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
     const boot = `<script>window.UNFOLD_EMBED=${JSON.stringify(data).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')};<\/script>`;
     html = html.replace(/<script src="\/js\/[\w.-]+\.js"><\/script>/g, '').replace('</body>', () => `${boot}${js.map((f, i) => `<script>/* ${f} */\n${safe(jsText[i])}\n<\/script>`).join('')}</body>`);
-    html = html.replace('<nav aria-label="Main">', '<nav aria-label="Main" hidden style="display:none">').replace(/<a class="brand" href="\/"/, '<a class="brand"').replace(/<title>[^<]*<\/title>/, `<title>${esc(draft.title || 'A letter')} · Dearloom</title>`);
+    html = html.replace('<nav aria-label="Main">', '<nav aria-label="Main" hidden style="display:none">').replace(/<a class="brand" href="\/"/, '<a class="brand"').replace(/<title>[^<]*<\/title>/, `<title>${esc(kpSrc().title || 'A letter')} · Dearloom</title>`);
     kpSave(new Blob([html], {type: 'text/html'}), kpSlug() + '.html');
     if (msg) msg.textContent = `Downloaded ${kpSlug()}.html (${(html.length / 1048576).toFixed(1)} MB). Double-click it to open.`;
   } catch (e) { if (msg) msg.textContent = 'Sorry, that didn’t work: ' + e.message; }
@@ -146,7 +151,8 @@ function kpPrintMarkup(d) {
   h += `<section class="kp-page kp-end"><p class="kp-kicker">The final letter</p>${d.endingCanvas ? canvas(d.endingCanvas) : `<div class="kp-text">${rtOr(d.endingHtml, d.ending, c)}</div>`}${sig}${d.from ? `<p class="kp-from">${esc(d.from)}</p>` : ''}</section>`;
   return `<div id="kp-print" style="--kp-font:${font};--kp-ink:${ink}">${h}</div>`;
 }
-function kpPDF(d = draft) {
+function kpPDF(d) {
+  d = d || kpSrc();
   document.querySelector('#kp-print')?.remove();
   document.body.insertAdjacentHTML('beforeend', kpPrintMarkup(d));
   const root = document.documentElement, theme = root.dataset.theme; root.classList.add('kp-printing'); root.dataset.theme = 'light';
@@ -158,13 +164,18 @@ function kpPDF(d = draft) {
 
 /* ---------- Buttons in the studio and on the Seal & send page ---------- */
 { const s0 = studio; studio = function () { s0.apply(this, arguments); const bar = document.querySelector('.st-actions'); if (bar && !bar.querySelector('.kp-btns')) { bar.querySelector('.st-hide-sm')?.remove(); bar.querySelector('.primary')?.insertAdjacentHTML('beforebegin', `<span class="kp-btns"><button class="st-hide-sm" onclick="kpVersions()" title="Save points">◷<span>Save points</span></button><button onclick="kpDownloads()" title="Download a copy">⤓<span>Keep a copy</span></button></span>`); } if (session) kpStatus(localStorage.getItem('unfoldDirty') === '1' ? 'Not yet saved to your account' : 'Saved to your account', localStorage.getItem('unfoldDirty') === '1' ? 'warn' : 'ok'); }; }
-{ const d0 = delivery; delivery = function () { d0.apply(this, arguments); const f = document.querySelector('.seal-form'); if (f && !f.querySelector('.kp-seal')) f.insertAdjacentHTML('beforeend', `<section class="seal-step kp-seal"><span class="seal-n" aria-hidden="true">✳</span><div class="seal-body"><h2>Or keep a copy yourself</h2><p class="small">No account needed. Download a file that plays the whole letter, or a PDF to print.</p><div class="kp-actions left"><button onclick="kpPlayableDirect()">✉ Playable letter (.html)</button><button onclick="kpPDF()">▤ PDF to print</button></div><p class="small" id="kp-msg" role="status"></p></div></section>`); }; }
-function kpPlayableDirect() { kpPlayable(); }
+{ const d0 = delivery; delivery = function () { d0.apply(this, arguments); const f = document.querySelector('.seal-form'); if (f && !f.querySelector('.kp-seal')) f.insertAdjacentHTML('beforeend', `<section class="seal-step kp-seal"><span class="seal-n" aria-hidden="true">✳</span><div class="seal-body"><h2>Or keep a copy yourself</h2><p class="small">No account needed. Download a file that plays the whole letter, or a PDF to print.</p><div class="kp-actions left"><button onclick="kpPlayableDirect()">✉ Playable letter (.html)</button><button onclick="KP.src=draft;kpPDF()">▤ PDF to print</button></div><p class="small" id="kp-msg" role="status"></p></div></section>`); }; }
+function kpPlayableDirect() { KP.src = draft; kpPlayable(); }
 
 /* ---------- A Save button on every screen ---------- */
 function kpSaveLabel(el, t, state) { if (!el) return; el.textContent = t; el.dataset.state = state || ''; }
 /* The questions: answers are kept on this device; signed in, they are also saved to the account as a draft letter. */
+/* One save at a time: a second press waits for the first, so a new letter is never created twice. */
 async function askSaveNow(silent) {
+  const prev = KP.askRun; let done; KP.askRun = new Promise(r => { done = r; });
+  try { await prev; await askSaveOnce(silent); } finally { done(); }
+}
+async function askSaveOnce(silent) {
   askCollect(); askSave();
   const st = document.querySelector('#desk-save-st');
   if (!session) { if (!silent) { kpSaveLabel(st, 'Saved on this device', 'ok'); notice('Saved on this device. Sign in to keep it in your account too.'); } return; }

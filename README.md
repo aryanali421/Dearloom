@@ -157,3 +157,11 @@ The free-hosting blueprint now creates a service called `dearloom`.
 - **Everything plays in every world:** all five opening moments (wax seal, birthday candles with the microphone, ribbon, firework, lantern), every effect, the atmosphere and the big finale burst work in all eight worlds (`js/moments.js`).
 - Older letters still open as before. Half-finished answers from the old questions carry over into the maker.
 - Start-up code moved to `js/start.js`, which loads last.
+
+## v15 (stage 2b): the letter feel is back
+
+- **No more page turning.** Every world, including "By candlelight", reads as the original v1 letter: it unfolds, the words ink in one by one with the soft blur, and the world travels between chapters. "By candlelight" is a candlelit mantelpiece with a candle lit for each chapter.
+- **Animations always play.** Phones with battery saver or "remove animations" turned on used to skip every animation (old blanket rules in style.css and polish.css). A "◐ Less motion" switch in the letter itself now handles that instead.
+- **Smoother on phones:** particles drawn at phone resolution, pre-drawn firefly glows, stars twinkle on alternate frames, café raindrops moved by transform. On a quarter-speed test machine: candlelight 30→52 fps, day 25→45, café 22→52.
+- **No more "Local storage full":** the draft lives in IndexedDB (`js/store.js`), so letters with many photos save fine.
+- **Downloads retry** each file and fetch a few at a time, so a shaky connection no longer breaks them. `/letter` (Cloudflare's address for letter.html) is recognised as the reader page.

@@ -1,5 +1,1 @@
-/* ==================================================================
-   Dearloom · Start-up (loads last, so every part of the app is ready)
-   ================================================================== */
-account();
-(async () => { await dlLoadDraft(); const link = new URLSearchParams(location.search).get('letter'); if (window.UNFOLD_EMBED) preview(window.UNFOLD_EMBED); else if (new URLSearchParams(location.search).has('preview')) openLink('preview'); else if (link && /^[\w-]+$/.test(link)) openLink(link); else if (readerRoute) preview(demo); else home(); })();
+account(),(async()=>{await dlLoadDraft();const e=new URLSearchParams(location.search).get("letter");window.UNFOLD_EMBED?preview(window.UNFOLD_EMBED):new URLSearchParams(location.search).has("preview")?openLink("preview"):e&&/^[\w-]+$/.test(e)?openLink(e):readerRoute?preview(demo):home()})();

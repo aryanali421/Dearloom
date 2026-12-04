@@ -199,3 +199,32 @@ The free-hosting blueprint now creates a service called `dearloom`.
     - No input is smaller than 16px, so phones never zoom.
     - The bars clear the iPhone home bar.
 - **Examples:** five finished letters, one per world. Read them on the home page, or start from one ("Make it yours").
+
+## v16.4 · Smooth, soft and readable
+
+- **Performance** (`js/perf.js`, `css/perf.css`), found by profiling on a slowed phone:
+  - The world's colours were animated variables on the reader's root, restyling every element on every frame for 2.6 s after each turn. The scenery now crossfades instead.
+  - The sun and moon move by transform.
+  - No animated blur on phones; clouds and shadows are drawn as gradients.
+  - The desk saves after a short pause instead of on every key.
+  - Page turns went from 18–27 fps to about 45 fps on a 4×-slowed phone.
+- **Sounds** (`js/paper.js`): softer, warmer, fewer. In letters: seal, unfold and page turn, each timed to its animation. At the desk: a wax press and a bell when a letter is sent.
+- **Desk colours:** Cream, Candlelit, Midnight and Rose, picked in the left rail or the ⋯ menu.
+- **Fixes:**
+  - Six papers (Midnight chart worst) were tiled into a dotted mesh; now fixed.
+  - The signature pad shows the letter's own paper.
+  - Readable small text on every desk colour, the header button in light mode, and Delete.
+  - The preview envelope no longer clips names.
+
+## v17 · Paper is square, wax is round, and lighter to load
+
+- **Design system** (`src/css/design.css`):
+  - **Corners:** paper (cards, inputs, panels, letters, messages) has crisp 4px corners. Every control (buttons, chips, tabs) has 8px corners. Wax (seal tabs, ticks, icon buttons, the send seal) is round.
+  - **Spacing:** one fluid scale that grows from a 320px phone to a 1920px screen, checked automatically at 8 widths for overflow, clipping, overlaps, edge-crowding and tap sizes.
+  - **Icons and type:** the reader's icons are one drawn line set (`src/js/design.js`), and the top bar is aligned, with serif type throughout.
+- **Automatic quality:** if a phone struggles while reading, the floating particles thin out; nothing else changes.
+- **Lighter loading:**
+  - The letter page loads only the reader: 35% less for every recipient.
+  - Every file is minified and fingerprinted, so browsers cache it for a year and refetch only what changed.
+  - Fonts connect earlier.
+- **Folder layout:** edit **`src/js`** and **`src/css`**, then run **`npm run build`**. That writes the small files into `public/` and updates the fingerprints in both HTML pages. Commit `public/` as usual; Cloudflare needs no new settings.

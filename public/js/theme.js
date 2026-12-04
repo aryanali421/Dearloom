@@ -1,22 +1,4 @@
-/* ==================================================================
-   Dearloom (v12) · Theme switch and the new home page
-   ================================================================== */
-
-function setTheme(t) {
-  document.documentElement.dataset.theme = t;
-  try { localStorage.setItem('unfoldTheme', t); } catch (e) {}
-  const b = document.querySelector('.theme-toggle');
-  if (b) { b.setAttribute('aria-label', t === 'light' ? 'Switch to dark mode' : 'Switch to light mode'); b.setAttribute('aria-pressed', t === 'light'); }
-}
-function toggleTheme() { setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'); }
-setTheme(document.documentElement.dataset.theme || 'dark');
-
-/* The still life: a leather book tied with a wax-sealed ribbon, a letter
-   tucked inside, a pressed sprig of lavender and a candle. */
-function libArt() {
-  const seal = typeof stkWave === 'function' ? stkWave(0, 0, 25, 2.2, 11) : 'M-25 0a25 25 0 1 0 50 0a25 25 0 1 0 -50 0';
-  const lav = Array.from({length: 9}, (_, i) => { const y = -i * 9, s = i % 2 ? 1 : -1; return `<ellipse cx="${s * 4}" cy="${y - 4}" rx="3.4" ry="5.6" transform="rotate(${s * 28} ${s * 4} ${y - 4})"/>`; }).join('');
-  return `<svg viewBox="10 100 540 370" role="img" aria-label="A leather-bound letter tied with a ribbon and wax seal, beside a lit candle">
+function setTheme(l){document.documentElement.dataset.theme=l;try{localStorage.setItem("unfoldTheme",l)}catch{}const s=document.querySelector(".theme-toggle");s&&(s.setAttribute("aria-label",l==="light"?"Switch to dark mode":"Switch to light mode"),s.setAttribute("aria-pressed",l==="light"))}function toggleTheme(){setTheme(document.documentElement.dataset.theme==="light"?"dark":"light")}setTheme(document.documentElement.dataset.theme||"dark");function libArt(){const l=typeof stkWave=="function"?stkWave(0,0,25,2.2,11):"M-25 0a25 25 0 1 0 50 0a25 25 0 1 0 -50 0",s=Array.from({length:9},(o,e)=>{const t=-e*9,i=e%2?1:-1;return`<ellipse cx="${i*4}" cy="${t-4}" rx="3.4" ry="5.6" transform="rotate(${i*28} ${i*4} ${t-4})"/>`}).join("");return`<svg viewBox="10 100 540 370" role="img" aria-label="A leather-bound letter tied with a ribbon and wax seal, beside a lit candle">
   <defs>
     <radialGradient id="lgHalo"><stop offset="0" stop-color="rgb(255,214,150)" stop-opacity=".55"/><stop offset=".35" stop-color="rgb(255,180,100)" stop-opacity=".16"/><stop offset="1" stop-color="rgb(255,170,90)" stop-opacity="0"/></radialGradient>
     <linearGradient id="lgCover" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#46644b"/><stop offset=".55" stop-color="#34503a"/><stop offset="1" stop-color="#223727"/></linearGradient>
@@ -37,17 +19,17 @@ function libArt() {
     <rect x="140" y="186" width="26" height="192" rx="6" fill="#1d3023" opacity=".75"/>
     <rect x="178" y="202" width="276" height="160" rx="4" fill="none" stroke="#d4a95a" stroke-width="1.4" opacity=".9"/>
     <rect x="186" y="210" width="260" height="144" rx="3" fill="none" stroke="#d4a95a" stroke-width=".7" opacity=".55"/>
-    ${[[178, 202, 1, 1], [454, 202, -1, 1], [178, 362, 1, -1], [454, 362, -1, -1]].map(([x, y, a, b]) => `<path d="M${x} ${y + b * 22}Q${x} ${y} ${x + a * 22} ${y}" fill="none" stroke="#d4a95a" stroke-width="1.4"/><circle cx="${x + a * 9}" cy="${y + b * 9}" r="2.4" fill="#d4a95a"/>`).join('')}
+    ${[[178,202,1,1],[454,202,-1,1],[178,362,1,-1],[454,362,-1,-1]].map(([o,e,t,i])=>`<path d="M${o} ${e+i*22}Q${o} ${e} ${o+t*22} ${e}" fill="none" stroke="#d4a95a" stroke-width="1.4"/><circle cx="${o+t*9}" cy="${e+i*9}" r="2.4" fill="#d4a95a"/>`).join("")}
     <text x="268" y="292" text-anchor="middle" font-family="'Pinyon Script','Snell Roundhand',cursive" font-size="50" fill="#e8c57d">Letters</text>
     <text x="268" y="322" text-anchor="middle" font-family="'EB Garamond',Georgia,serif" font-size="13" letter-spacing="5" fill="#d4a95a" opacity=".85">FOR YOU</text>
     <rect x="352" y="182" width="24" height="200" fill="url(#lgRibbon)"/>
     <path d="M352 382L340 446L356 436L364 452L370 382Z" fill="#7f2534"/>
     <path d="M376 382L392 440L377 434L372 450L366 382Z" fill="#932f40"/>
-    <g transform="translate(364 270)"><path d="${seal}" fill="url(#lgSeal)"/><circle r="17" fill="none" stroke="#6b1d2a" stroke-width="2"/><text y="8" text-anchor="middle" font-family="Georgia,serif" font-size="22" fill="#f1cdb2">✳</text><ellipse cx="-9" cy="-10" rx="7" ry="4" fill="#fff" opacity=".18" transform="rotate(-30 -9 -10)"/></g>
+    <g transform="translate(364 270)"><path d="${l}" fill="url(#lgSeal)"/><circle r="17" fill="none" stroke="#6b1d2a" stroke-width="2"/><text y="8" text-anchor="middle" font-family="Georgia,serif" font-size="22" fill="#f1cdb2">\u2733</text><ellipse cx="-9" cy="-10" rx="7" ry="4" fill="#fff" opacity=".18" transform="rotate(-30 -9 -10)"/></g>
     <g transform="translate(212 360) rotate(-24)">
       <path d="M0 0C2 -30 4 -60 6 -96" stroke="#8b9a6b" stroke-width="2" fill="none"/>
       <path d="M2 -20C-12 -26 -20 -38 -20 -48C-8 -42 0 -32 2 -20Z" fill="#7f9370"/>
-      <g fill="#9d86b5" transform="translate(5 -46)">${lav}</g>
+      <g fill="#9d86b5" transform="translate(5 -46)">${s}</g>
     </g>
   </g>
   <g class="candle">
@@ -60,30 +42,23 @@ function libArt() {
     <path class="flame" d="M92 128C102 146 110 160 104 174C100 184 84 184 80 174C74 160 82 146 92 128Z" fill="url(#lgFlame)"/>
     <path class="flame-core" d="M92 152C97 162 99 170 96 176C94 180 90 180 88 176C85 170 87 162 92 152Z" fill="#fffdf2"/>
   </g>
-</svg>`;
-}
-
-home = function () {
-  jrExit();
-  const has = draft && (draft.scenes?.some(s => s.body) || draft.title !== blank().title);
-  const motes = Array.from({length: 14}, (_, i) => `<i style="left:${4 + (i * 53) % 44}%;animation-duration:${7 + (i * 37) % 7}s;animation-delay:${-(i * 1.7)}s"></i>`).join('');
-  app.innerHTML = `<div class="lib-home">
+</svg>`}home=function(){jrExit();const l=draft&&(draft.scenes?.some(e=>e.body)||draft.title!==blank().title),s=Array.from({length:14},(e,t)=>`<i style="left:${4+t*53%44}%;animation-duration:${7+t*37%7}s;animation-delay:${-(t*1.7)}s"></i>`).join("");app.innerHTML=`<div class="lib-home">
   <section class="lib-hero">
     <div class="lib-copy">
       <p class="lib-kicker">A keepsake letter, bound by hand</p>
       <h1 class="lib-title">Some words deserve <em>to be kept.</em></h1>
       <p class="lib-sub">Answer a few gentle questions and Dearloom binds your memories into a letter they open by candlelight, page by page, with your song playing softly in the background.</p>
       <div class="lib-cta"><button class="primary" onclick="askStart()">Begin a letter</button><button class="ghost" onclick="jrPreviewFrom(demo,home)">Open an example</button></div>
-      ${has ? `<p class="lib-note">You have a letter in progress. <button onclick="studio()">Continue “${esc(draft.title)}”</button></p>` : '<p class="lib-note">Free to write. No account needed until you send.</p>'}
+      ${l?`<p class="lib-note">You have a letter in progress. <button onclick="studio()">Continue \u201C${esc(draft.title)}\u201D</button></p>`:'<p class="lib-note">Free to write. No account needed until you send.</p>'}
     </div>
-    <div class="lib-art"><div class="lib-light"></div><div class="lib-motes" aria-hidden="true">${motes}</div>${libArt()}</div>
+    <div class="lib-art"><div class="lib-light"></div><div class="lib-motes" aria-hidden="true">${s}</div>${libArt()}</div>
   </section>
   <section class="lib-section lib-reveal">
-    <p class="lib-kicker">How it’s made</p>
+    <p class="lib-kicker">How it\u2019s made</p>
     <h2 class="lib-h2">Three quiet steps, <em>no blank page.</em></h2>
-    <p class="lib-lead">You don’t need to be a writer. Dearloom asks the right questions, then shapes your answers into something that feels like it took weeks.</p>
+    <p class="lib-lead">You don\u2019t need to be a writer. Dearloom asks the right questions, then shapes your answers into something that feels like it took weeks.</p>
     <div class="lib-steps">
-      ${[['I', 'Answer a few questions', 'Who it’s for, how it began, the small things only you two know. Skip anything you like.'], ['II', 'Make it yours', 'Add photos, pressed-flower stickers and your own song, starting at exactly the right moment.'], ['III', 'Seal it and send it', 'It arrives in their inbox like real post, today or on the date you choose.']].map(([n, t, p]) => `<article class="lib-card"><span class="pin" aria-hidden="true"></span><b>${n}</b><h3>${t}</h3><p>${p}</p></article>`).join('')}
+      ${[["I","Answer a few questions","Who it\u2019s for, how it began, the small things only you two know. Skip anything you like."],["II","Make it yours","Add photos, pressed-flower stickers and your own song, starting at exactly the right moment."],["III","Seal it and send it","It arrives in their inbox like real post, today or on the date you choose."]].map(([e,t,i])=>`<article class="lib-card"><span class="pin" aria-hidden="true"></span><b>${e}</b><h3>${t}</h3><p>${i}</p></article>`).join("")}
     </div>
   </section>
   <section class="lib-section lib-gift lib-reveal">
@@ -91,21 +66,15 @@ home = function () {
       <p class="lib-kicker">What they receive</p>
       <h2 class="lib-h2">An heirloom, <em>not a link.</em></h2>
       <ul class="lib-list">
-        <li>A wax-sealed opening that’s a little different every time</li>
+        <li>A wax-sealed opening that\u2019s a little different every time</li>
         <li>A letter that unfolds and writes itself, chapter by chapter</li>
         <li>Your song, starting exactly where you choose</li>
         <li>A hidden note they can choose to unfold</li>
       </ul>
     </div>
-    <div class="lib-mail" aria-label="Example of the email they receive"><small>Special delivery · from you</small><h4>For someone special</h4><div class="seal" aria-hidden="true">✳</div><p>Someone has sealed a little journey for you. Find a quiet moment and break the seal.</p><span class="btn">Break the seal →</span></div>
+    <div class="lib-mail" aria-label="Example of the email they receive"><small>Special delivery \xB7 from you</small><h4>For someone special</h4><div class="seal" aria-hidden="true">\u2733</div><p>Someone has sealed a little journey for you. Find a quiet moment and break the seal.</p><span class="btn">Break the seal \u2192</span></div>
   </section>
   <section class="lib-quote lib-reveal">
     <p>Some things are too important for a text message.</p>
     <div class="lib-cta"><button class="primary" onclick="askStart()">Begin a letter</button></div>
-  </section></div>`;
-  const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('seen'); io.unobserve(e.target); } }), {threshold: .15}) : null;
-  document.querySelectorAll('.lib-reveal').forEach(el => io ? io.observe(el) : el.classList.add('seen'));
-  scrollTo(0, 0);
-};
-
-/* Start-up moved to start.js, which loads last. */
+  </section></div>`;const o="IntersectionObserver"in window?new IntersectionObserver(e=>e.forEach(t=>{t.isIntersecting&&(t.target.classList.add("seen"),o.unobserve(t.target))}),{threshold:.15}):null;document.querySelectorAll(".lib-reveal").forEach(e=>o?o.observe(e):e.classList.add("seen")),scrollTo(0,0)};

@@ -1,162 +1,32 @@
-/* ==================================================================
-   Dearloom (v12) · The studio
-   Each page picks a simple layout (text, photo, quote, collage) and
-   is edited directly on the page. "Freeform" unlocks the drag-
-   anywhere canvas. Works the same on a phone.
-   ================================================================== */
-
-const ST = {panel: 'page', dragFrom: null, saveT: null, typed: false};
-const ST_LAYOUTS = [
-  ['text', 'Text', 'Words only'], ['photo', 'Photo', 'A big photo, then words'], ['quote', 'Quote', 'One line, beautifully'],
-  ['collage', 'Collage', 'Up to four photos'], ['freeform', 'Freeform', 'Drag anything anywhere']
-];
-const ST_INKS = [['#2e231b', 'Sepia'], ['#1f3550', 'Blue-black'], ['#5a1f2a', 'Burgundy'], ['#2f4a35', 'Forest']];
-const ST_FONTS = [['Georgia', 'Book serif', 'Aa'], ['cursive', 'Handwritten', 'Aa'], ['sans-serif', 'Clean', 'Aa']];
-
-const stOwner = () => pageOwner(draft, studioTab, idx);
-const stKey = () => pageKey(studioTab);
-function stLayout() { const o = stOwner(); if (o?.[stKey()]) return 'freeform'; return studioTab === 'memory' ? (o.layout || (o.media && o.kind === 'image' ? 'photo' : 'text')) : 'classic'; }
-function stSaved(msg) {
-  save(); const s = document.querySelector('#st-status'); if (!s) return;
-  s.textContent = msg || 'Saving…'; clearTimeout(ST.saveT);
-  ST.saveT = setTimeout(() => { s.textContent = session ? 'Saved' : 'Saved on this device'; }, 500);
-}
-function stEdit(el, set) { if (!el.dataset.cp) { checkpoint(); el.dataset.cp = 1; } set(el.value); stSaved(); if (el.tagName === 'TEXTAREA') stGrow(el); }
-function stGrow(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
-const ICON = {
-  undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
-  redo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>',
-  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>',
-  music: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>'
-};
-
-/* ---------- The page list ---------- */
-function stPages() {
-  const item = (tab, i, num, title, sub) => {
-    const on = studioTab === tab && (tab !== 'memory' || idx === i);
-    return `<li ${tab === 'memory' ? `draggable="true" ondragstart="ST.dragFrom=${i};this.classList.add('dragging')" ondragend="this.classList.remove('dragging')" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="event.preventDefault();this.classList.remove('over');stMove(ST.dragFrom,${i})"` : ''}><button class="st-page ${on ? 'on' : ''}" onclick="choosePage('${tab}',${i})" ${on ? 'aria-current="page"' : ''}><b>${num}</b><span><em>${esc(title) || '<i>Untitled</i>'}</em><small>${sub}</small></span></button></li>`;
-  };
-  const layoutName = s => s.canvas ? 'Freeform' : (ST_LAYOUTS.find(l => l[0] === (s.layout || (s.media && s.kind === 'image' ? 'photo' : 'text'))) || ST_LAYOUTS[0])[1];
-  return `<p class="st-label">Contents</p><ol class="st-list">
-    ${item('opening', 0, '✉', 'The envelope', 'Title & opening words')}
-    ${draft.scenes.map((s, i) => item('memory', i, ROMAN[i] || i + 1, s.title, layoutName(s) + (s.secret ? ' · hidden note' : ''))).join('')}
-    <li><button class="st-add" onclick="stAddChapter()">＋ Add a chapter</button></li>
-    ${item('ending', 0, '♥', 'The final letter', 'Your last words')}
-  </ol>`;
-}
-function stAddChapter() { checkpoint(); draft.scenes.push({title: 'A new chapter', body: '', secret: '', media: '', kind: '', choices: '', layout: 'text'}); stSaved(); choosePage('memory', draft.scenes.length - 1); setTimeout(() => { const t = document.querySelector('.st-title-field'); t?.focus(); t?.select(); }, 60); }
-function stMove(a, b) { if (a == null || a === b || a < 0 || b < 0 || a >= draft.scenes.length || b >= draft.scenes.length) return; checkpoint(); draft.scenes.splice(b, 0, draft.scenes.splice(a, 1)[0]); idx = b; studioTab = 'memory'; stSaved(); studio(); }
-function stDeleteChapter() { if (draft.scenes.length < 2) return notice('A letter needs at least one chapter.'); if (!confirm(`Delete “${draft.scenes[idx].title || 'this chapter'}”? You can undo this.`)) return; checkpoint(); draft.scenes.splice(idx, 1); idx = Math.max(0, idx - 1); stSaved(); studio(); notice('Chapter deleted. Press Undo to bring it back.'); }
-function stDuplicate() { checkpoint(); const c = structuredClone(draft.scenes[idx]); c.title = (c.title || 'Chapter') + ' (copy)'; draft.scenes.splice(idx + 1, 0, c); idx++; stSaved(); studio(); }
-
-/* ---------- Photos ---------- */
-function stReadImage(f, done) {
-  imgShrink(f, done);
-}
-function stPhoto(f) { stReadImage(f, src => { checkpoint(); const s = draft.scenes[idx]; s.media = src; s.kind = 'image'; stSaved(); studio(); }); }
-function stPhotoRemove() { checkpoint(); const s = draft.scenes[idx]; s.media = ''; s.kind = ''; stSaved(); studio(); }
-function stCollage(i, f) { stReadImage(f, src => { checkpoint(); const s = draft.scenes[idx]; s.photos = s.photos || []; s.photos[i] = src; s.photos = s.photos.filter(Boolean).slice(0, 4); stSaved(); studio(); }); }
-function stCollageRemove(i) { checkpoint(); const s = draft.scenes[idx]; s.photos = (s.photos || []).filter((_, k) => k !== i); stSaved(); studio(); }
-function stPhotoSlot(src, onFile, onRemove, big) {
-  return src ? `<figure class="st-polaroid ${big ? 'big' : ''}"><img src="${esc(src)}" alt="Photo on this page"><figcaption><label class="st-mini">Replace<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="${onFile}"></label><button class="st-mini" onclick="${onRemove}">Remove</button></figcaption></figure>`
-    : `<label class="st-drop ${big ? 'big' : ''}"><span>＋ Add a photo</span><small>PNG, JPEG or WebP · up to 5 MB</small><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="${onFile}"></label>`;
-}
-
-/* ---------- The page itself ---------- */
-function stSheet() {
-  const L = stLayout(), d = draft, font = d.font === 'cursive' ? 'hand' : d.font === 'sans-serif' ? 'sans' : 'serif';
-  const ink = /^#[0-9a-f]{6}$/i.test(d.ink || '') ? d.ink : '#2e231b';
-  if (L === 'freeform') return `<div class="st-free">${ffEditor()}</div>`;
-  const deco = typeof stkDecor === 'function' ? stkDecor(d, studioTab === 'opening' ? -1 : studioTab === 'ending' ? d.scenes.length : idx).map(s => `<div class="st-deco" style="left:${s.x}%;${s.top != null ? 'top:' + s.top + '%' : 'bottom:' + s.bottom + '%'};width:${s.w}%;aspect-ratio:${STK[s.art].ratio};rotate:${s.rot}deg">${stkSVG(s.art)}</div>`).join('') : '';
-  const ta = (val, set, cls, ph) => `<textarea class="${cls}" rows="3" placeholder="${esc(ph)}" oninput="stEdit(this,v=>{${set}=v})">${esc(val)}</textarea>`;
-  let inner;
-  if (studioTab === 'opening') inner = `<p class="st-kick">A letter for <input class="st-inline" value="${esc(d.to)}" placeholder="their name" oninput="stEdit(this,v=>{draft.to=v})" aria-label="Recipient name"></p>
-      <textarea class="st-title-field" rows="1" placeholder="Give your letter a title" oninput="stEdit(this,v=>{draft.title=v;const t=document.querySelector('.st-name');if(t)t.value=v})" aria-label="Letter title">${esc(d.title)}</textarea>
-      <div class="st-rule" aria-hidden="true">❦</div>${rtEditor('intro', d.introHtml, d.intro, 'The first words they read when they open it…', 'st-body')}`;
-  else if (studioTab === 'ending') inner = `<p class="st-kick">The final letter</p><h2 class="st-title-static">One last thing…</h2>
-      ${rtEditor('ending', d.endingHtml, d.ending, 'The last words they’ll read…', 'st-body')}
-      <p class="st-sign">— <input class="st-inline" value="${esc(d.from)}" placeholder="your name" oninput="stEdit(this,v=>{draft.from=v})" aria-label="Your signature"></p>`;
-  else {
-    const s = d.scenes[idx], photos = s.photos || [];
-    const title = `<p class="st-kick">Chapter ${ROMAN[idx] || idx + 1}</p><textarea class="st-title-field" rows="1" placeholder="Chapter title" oninput="stEdit(this,v=>{draft.scenes[idx].title=v;const e=document.querySelector('.st-page.on em');if(e)e.textContent=v})" aria-label="Chapter title">${esc(s.title)}</textarea>`;
-    const body = rtEditor('body', s.bodyHtml, s.body, L === 'quote' ? 'One line you want them to remember…' : 'Write it the way you’d say it…', L === 'quote' ? 'st-body st-quote' : 'st-body');
-    const photo = stPhotoSlot(s.kind === 'image' ? s.media : '', 'stPhoto(this.files[0])', 'stPhotoRemove()', L === 'photo');
-    if (L === 'photo') inner = `${title}${photo}${body}`;
-    else if (L === 'quote') inner = `${title}${body}`;
-    else if (L === 'collage') inner = `${title}<div class="st-collage">${[0, 1, 2, 3].map(k => k <= photos.length ? `<div class="st-cell">${stPhotoSlot(photos[k], `stCollage(${k},this.files[0])`, `stCollageRemove(${k})`)}</div>` : '').join('')}</div>${body}`;
-    else inner = `${title}${s.kind === 'image' && s.media ? photo : ''}${body}`;
-    if (s.secret) inner += `<button class="st-note" onclick="ST.panel='page';stPanelOpen();document.querySelector('#st-secret')?.focus()" title="Edit the hidden note">✉ hidden note</button>`;
-  }
-  return `${rtBar()}<article class="st-sheet is-${L} ink-${font}" style="--ink:${ink}">${inner}${deco}</article>`;
-}
-
-/* ---------- The side panel ---------- */
-function stLayoutPicker() {
-  const L = stLayout(), opts = studioTab === 'memory' ? ST_LAYOUTS : [['classic', 'Classic', 'Title and words'], ['freeform', 'Freeform', 'Drag anything anywhere']];
-  return `<p class="st-label">Layout</p><div class="st-layouts" role="radiogroup" aria-label="Page layout">${opts.map(([k, n, h]) => `<button role="radio" aria-checked="${L === k}" class="st-layout ${L === k ? 'on' : ''}" onclick="stSetLayout('${k}')"><span class="lay lay-${k}" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>${n}</b><small>${h}</small></button>`).join('')}</div>`;
-}
-function stSetLayout(L) {
-  const o = stOwner(), k = stKey();
-  if (L === stLayout()) return;
-  checkpoint();
-  if (L === 'freeform') { if (o[k + 'Off']) { o[k] = o[k + 'Off']; delete o[k + 'Off']; } else page(); }
-  else { if (o[k]) { o[k + 'Off'] = o[k]; delete o[k]; } if (studioTab === 'memory') o.layout = L; }
-  selected = -1; stSaved(); studio();
-}
-function stPagePanel() {
-  const L = stLayout();
-  let h = stLayoutPicker();
-  if (studioTab === 'memory') {
-    const s = draft.scenes[idx];
-    h += `<p class="st-label">Hidden note</p><textarea id="st-secret" class="st-small-text" rows="3" placeholder="Optional. A folded note they can choose to open." oninput="stEdit(this,v=>{draft.scenes[idx].secret=v})">${esc(s.secret)}</textarea>
-      <p class="st-label">This chapter</p><div class="st-row"><button onclick="stMove(idx,idx-1)" ${idx === 0 ? 'disabled' : ''}>↑ Move up</button><button onclick="stMove(idx,idx+1)" ${idx === draft.scenes.length - 1 ? 'disabled' : ''}>↓ Move down</button><button onclick="stDuplicate()">Duplicate</button><button class="st-danger" onclick="stDeleteChapter()">Delete</button></div>`;
-  }
-  if (L === 'freeform') {
-    h += `<div id="ff-panel">${ffPanel()}</div>`;
-  } else h += `<p class="st-hint left">Stickers from your letter’s sticker set are placed on this page automatically. Change them in the <button class="desk-link" onclick="stTab('letter')">Letter</button> tab, or switch to Freeform to place them yourself.</p>`;
-  return h;
-}
-function stDecor(k) { const a = draft.decor = draft.decor || []; const j = a.indexOf(k); checkpoint(); if (j >= 0) a.splice(j, 1); else if (a.length < 6) a.push(k); else return notice('Six is the limit. Remove one first.'); stSaved(); studio(); }
-function stLetterPanel() {
-  const d = draft, song = d.music ? (d.music === 'Custom song' ? (d.musicName || 'Your song') : d.music) : 'No music';
-  return `<p class="st-label">Who it’s for</p><input value="${esc(d.to)}" placeholder="Their name" oninput="stEdit(this,v=>{draft.to=v})">
-    <p class="st-label">Signed</p><input value="${esc(d.from)}" placeholder="Your name" oninput="stEdit(this,v=>{draft.from=v})">
-    <p class="st-label">Handwriting</p><div class="st-fonts">${ST_FONTS.map(([k, n, a]) => `<button class="st-font ${(d.font || 'Georgia') === k ? 'on' : ''} f-${k}" onclick="checkpoint();draft.font='${k}';stSaved();studio()" aria-pressed="${(d.font || 'Georgia') === k}"><span>${a}</span><small>${n}</small></button>`).join('')}</div>
-    <p class="st-label">Ink</p><div class="st-row st-swatches">${ST_INKS.map(([c, n]) => `<button class="st-swatch ink ${(d.ink || '#2e231b') === c ? 'on' : ''}" style="background:${c}" aria-label="${n} ink" aria-pressed="${(d.ink || '#2e231b') === c}" onclick="checkpoint();draft.ink='${c}';stSaved();studio()"></button>`).join('')}</div>
-    <p class="st-label">Soundtrack</p><button class="st-song" onclick="openSound()">${ICON.music}<span><b>${esc(song)}</b><small>${d.music ? 'Change or preview the song' : 'Add a song that plays when they open it'}</small></span></button>
-    <p class="st-label">Reader style</p><div class="st-fonts st-reader">${[['book', 'Candlelit book', '📖'], ['journey', 'Landscape journey', '⛰']].map(([k, n, a]) => `<button class="st-font ${(d.readerStyle || 'book') === k ? 'on' : ''}" aria-pressed="${(d.readerStyle || 'book') === k}" onclick="checkpoint();draft.readerStyle='${k}';stSaved();stTab('letter')"><span>${a}</span><small>${n}</small></button>`).join('')}</div>
+const ST={panel:"page",dragFrom:null,saveT:null,typed:!1},ST_LAYOUTS=[["text","Text","Words only"],["photo","Photo","A big photo, then words"],["quote","Quote","One line, beautifully"],["collage","Collage","Up to four photos"],["freeform","Freeform","Drag anything anywhere"]],ST_INKS=[["#2e231b","Sepia"],["#1f3550","Blue-black"],["#5a1f2a","Burgundy"],["#2f4a35","Forest"]],ST_FONTS=[["Georgia","Book serif","Aa"],["cursive","Handwritten","Aa"],["sans-serif","Clean","Aa"]],stOwner=()=>pageOwner(draft,studioTab,idx),stKey=()=>pageKey(studioTab);function stLayout(){const t=stOwner();return t?.[stKey()]?"freeform":studioTab==="memory"?t.layout||(t.media&&t.kind==="image"?"photo":"text"):"classic"}function stSaved(t){save();const s=document.querySelector("#st-status");s&&(s.textContent=t||"Saving\u2026",clearTimeout(ST.saveT),ST.saveT=setTimeout(()=>{s.textContent=session?"Saved":"Saved on this device"},500))}function stEdit(t,s){t.dataset.cp||(checkpoint(),t.dataset.cp=1),s(t.value),stSaved(),t.tagName==="TEXTAREA"&&stGrow(t)}function stGrow(t){t.style.height="auto",t.style.height=t.scrollHeight+"px"}const ICON={undo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',redo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>',play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>',music:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>'};function stPages(){const t=(e,o,i,u,n)=>{const a=studioTab===e&&(e!=="memory"||idx===o);return`<li ${e==="memory"?`draggable="true" ondragstart="ST.dragFrom=${o};this.classList.add('dragging')" ondragend="this.classList.remove('dragging')" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="event.preventDefault();this.classList.remove('over');stMove(ST.dragFrom,${o})"`:""}><button class="st-page ${a?"on":""}" onclick="choosePage('${e}',${o})" ${a?'aria-current="page"':""}><b>${i}</b><span><em>${esc(u)||"<i>Untitled</i>"}</em><small>${n}</small></span></button></li>`},s=e=>e.canvas?"Freeform":(ST_LAYOUTS.find(o=>o[0]===(e.layout||(e.media&&e.kind==="image"?"photo":"text")))||ST_LAYOUTS[0])[1];return`<p class="st-label">Contents</p><ol class="st-list">
+    ${t("opening",0,"\u2709","The envelope","Title & opening words")}
+    ${draft.scenes.map((e,o)=>t("memory",o,ROMAN[o]||o+1,e.title,s(e)+(e.secret?" \xB7 hidden note":""))).join("")}
+    <li><button class="st-add" onclick="stAddChapter()">\uFF0B Add a chapter</button></li>
+    ${t("ending",0,"\u2665","The final letter","Your last words")}
+  </ol>`}function stAddChapter(){checkpoint(),draft.scenes.push({title:"A new chapter",body:"",secret:"",media:"",kind:"",choices:"",layout:"text"}),stSaved(),choosePage("memory",draft.scenes.length-1),setTimeout(()=>{const t=document.querySelector(".st-title-field");t?.focus(),t?.select()},60)}function stMove(t,s){t==null||t===s||t<0||s<0||t>=draft.scenes.length||s>=draft.scenes.length||(checkpoint(),draft.scenes.splice(s,0,draft.scenes.splice(t,1)[0]),idx=s,studioTab="memory",stSaved(),studio())}function stDeleteChapter(){if(draft.scenes.length<2)return notice("A letter needs at least one chapter.");confirm(`Delete \u201C${draft.scenes[idx].title||"this chapter"}\u201D? You can undo this.`)&&(checkpoint(),draft.scenes.splice(idx,1),idx=Math.max(0,idx-1),stSaved(),studio(),notice("Chapter deleted. Press Undo to bring it back."))}function stDuplicate(){checkpoint();const t=structuredClone(draft.scenes[idx]);t.title=(t.title||"Chapter")+" (copy)",draft.scenes.splice(idx+1,0,t),idx++,stSaved(),studio()}function stReadImage(t,s){imgShrink(t,s)}function stPhoto(t){stReadImage(t,s=>{checkpoint();const e=draft.scenes[idx];e.media=s,e.kind="image",stSaved(),studio()})}function stPhotoRemove(){checkpoint();const t=draft.scenes[idx];t.media="",t.kind="",stSaved(),studio()}function stCollage(t,s){stReadImage(s,e=>{checkpoint();const o=draft.scenes[idx];o.photos=o.photos||[],o.photos[t]=e,o.photos=o.photos.filter(Boolean).slice(0,4),stSaved(),studio()})}function stCollageRemove(t){checkpoint();const s=draft.scenes[idx];s.photos=(s.photos||[]).filter((e,o)=>o!==t),stSaved(),studio()}function stPhotoSlot(t,s,e,o){return t?`<figure class="st-polaroid ${o?"big":""}"><img src="${esc(t)}" alt="Photo on this page"><figcaption><label class="st-mini">Replace<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="${s}"></label><button class="st-mini" onclick="${e}">Remove</button></figcaption></figure>`:`<label class="st-drop ${o?"big":""}"><span>\uFF0B Add a photo</span><small>PNG, JPEG or WebP \xB7 up to 5 MB</small><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="${s}"></label>`}function stSheet(){const t=stLayout(),s=draft,e=s.font==="cursive"?"hand":s.font==="sans-serif"?"sans":"serif",o=/^#[0-9a-f]{6}$/i.test(s.ink||"")?s.ink:"#2e231b";if(t==="freeform")return`<div class="st-free">${ffEditor()}</div>`;const i=typeof stkDecor=="function"?stkDecor(s,studioTab==="opening"?-1:studioTab==="ending"?s.scenes.length:idx).map(a=>`<div class="st-deco" style="left:${a.x}%;${a.top!=null?"top:"+a.top+"%":"bottom:"+a.bottom+"%"};width:${a.w}%;aspect-ratio:${STK[a.art].ratio};rotate:${a.rot}deg">${stkSVG(a.art)}</div>`).join(""):"",u=(a,c,l,r)=>`<textarea class="${l}" rows="3" placeholder="${esc(r)}" oninput="stEdit(this,v=>{${c}=v})">${esc(a)}</textarea>`;let n;if(studioTab==="opening")n=`<p class="st-kick">A letter for <input class="st-inline" value="${esc(s.to)}" placeholder="their name" oninput="stEdit(this,v=>{draft.to=v})" aria-label="Recipient name"></p>
+      <textarea class="st-title-field" rows="1" placeholder="Give your letter a title" oninput="stEdit(this,v=>{draft.title=v;const t=document.querySelector('.st-name');if(t)t.value=v})" aria-label="Letter title">${esc(s.title)}</textarea>
+      <div class="st-rule" aria-hidden="true">\u2766</div>${rtEditor("intro",s.introHtml,s.intro,"The first words they read when they open it\u2026","st-body")}`;else if(studioTab==="ending")n=`<p class="st-kick">The final letter</p><h2 class="st-title-static">One last thing\u2026</h2>
+      ${rtEditor("ending",s.endingHtml,s.ending,"The last words they\u2019ll read\u2026","st-body")}
+      <p class="st-sign">\u2014 <input class="st-inline" value="${esc(s.from)}" placeholder="your name" oninput="stEdit(this,v=>{draft.from=v})" aria-label="Your signature"></p>`;else{const a=s.scenes[idx],c=a.photos||[],l=`<p class="st-kick">Chapter ${ROMAN[idx]||idx+1}</p><textarea class="st-title-field" rows="1" placeholder="Chapter title" oninput="stEdit(this,v=>{draft.scenes[idx].title=v;const e=document.querySelector('.st-page.on em');if(e)e.textContent=v})" aria-label="Chapter title">${esc(a.title)}</textarea>`,r=rtEditor("body",a.bodyHtml,a.body,t==="quote"?"One line you want them to remember\u2026":"Write it the way you\u2019d say it\u2026",t==="quote"?"st-body st-quote":"st-body"),p=stPhotoSlot(a.kind==="image"?a.media:"","stPhoto(this.files[0])","stPhotoRemove()",t==="photo");t==="photo"?n=`${l}${p}${r}`:t==="quote"?n=`${l}${r}`:t==="collage"?n=`${l}<div class="st-collage">${[0,1,2,3].map(d=>d<=c.length?`<div class="st-cell">${stPhotoSlot(c[d],`stCollage(${d},this.files[0])`,`stCollageRemove(${d})`)}</div>`:"").join("")}</div>${r}`:n=`${l}${a.kind==="image"&&a.media?p:""}${r}`,a.secret&&(n+=`<button class="st-note" onclick="ST.panel='page';stPanelOpen();document.querySelector('#st-secret')?.focus()" title="Edit the hidden note">\u2709 hidden note</button>`)}return`${rtBar()}<article class="st-sheet is-${t} ink-${e}" style="--ink:${o}">${n}${i}</article>`}function stLayoutPicker(){const t=stLayout();return`<p class="st-label">Layout</p><div class="st-layouts" role="radiogroup" aria-label="Page layout">${(studioTab==="memory"?ST_LAYOUTS:[["classic","Classic","Title and words"],["freeform","Freeform","Drag anything anywhere"]]).map(([e,o,i])=>`<button role="radio" aria-checked="${t===e}" class="st-layout ${t===e?"on":""}" onclick="stSetLayout('${e}')"><span class="lay lay-${e}" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>${o}</b><small>${i}</small></button>`).join("")}</div>`}function stSetLayout(t){const s=stOwner(),e=stKey();t!==stLayout()&&(checkpoint(),t==="freeform"?s[e+"Off"]?(s[e]=s[e+"Off"],delete s[e+"Off"]):page():(s[e]&&(s[e+"Off"]=s[e],delete s[e]),studioTab==="memory"&&(s.layout=t)),selected=-1,stSaved(),studio())}function stPagePanel(){const t=stLayout();let s=stLayoutPicker();if(studioTab==="memory"){const e=draft.scenes[idx];s+=`<p class="st-label">Hidden note</p><textarea id="st-secret" class="st-small-text" rows="3" placeholder="Optional. A folded note they can choose to open." oninput="stEdit(this,v=>{draft.scenes[idx].secret=v})">${esc(e.secret)}</textarea>
+      <p class="st-label">This chapter</p><div class="st-row"><button onclick="stMove(idx,idx-1)" ${idx===0?"disabled":""}>\u2191 Move up</button><button onclick="stMove(idx,idx+1)" ${idx===draft.scenes.length-1?"disabled":""}>\u2193 Move down</button><button onclick="stDuplicate()">Duplicate</button><button class="st-danger" onclick="stDeleteChapter()">Delete</button></div>`}return t==="freeform"?s+=`<div id="ff-panel">${ffPanel()}</div>`:s+=`<p class="st-hint left">Stickers from your letter\u2019s sticker set are placed on this page automatically. Change them in the <button class="desk-link" onclick="stTab('letter')">Letter</button> tab, or switch to Freeform to place them yourself.</p>`,s}function stDecor(t){const s=draft.decor=draft.decor||[],e=s.indexOf(t);if(checkpoint(),e>=0)s.splice(e,1);else if(s.length<6)s.push(t);else return notice("Six is the limit. Remove one first.");stSaved(),studio()}function stLetterPanel(){const t=draft,s=t.music?t.music==="Custom song"?t.musicName||"Your song":t.music:"No music";return`<p class="st-label">Who it\u2019s for</p><input value="${esc(t.to)}" placeholder="Their name" oninput="stEdit(this,v=>{draft.to=v})">
+    <p class="st-label">Signed</p><input value="${esc(t.from)}" placeholder="Your name" oninput="stEdit(this,v=>{draft.from=v})">
+    <p class="st-label">Handwriting</p><div class="st-fonts">${ST_FONTS.map(([e,o,i])=>`<button class="st-font ${(t.font||"Georgia")===e?"on":""} f-${e}" onclick="checkpoint();draft.font='${e}';stSaved();studio()" aria-pressed="${(t.font||"Georgia")===e}"><span>${i}</span><small>${o}</small></button>`).join("")}</div>
+    <p class="st-label">Ink</p><div class="st-row st-swatches">${ST_INKS.map(([e,o])=>`<button class="st-swatch ink ${(t.ink||"#2e231b")===e?"on":""}" style="background:${e}" aria-label="${o} ink" aria-pressed="${(t.ink||"#2e231b")===e}" onclick="checkpoint();draft.ink='${e}';stSaved();studio()"></button>`).join("")}</div>
+    <p class="st-label">Soundtrack</p><button class="st-song" onclick="openSound()">${ICON.music}<span><b>${esc(s)}</b><small>${t.music?"Change or preview the song":"Add a song that plays when they open it"}</small></span></button>
+    <p class="st-label">Reader style</p><div class="st-fonts st-reader">${[["book","Candlelit book","\u{1F4D6}"],["journey","Landscape journey","\u26F0"]].map(([e,o,i])=>`<button class="st-font ${(t.readerStyle||"book")===e?"on":""}" aria-pressed="${(t.readerStyle||"book")===e}" onclick="checkpoint();draft.readerStyle='${e}';stSaved();stTab('letter')"><span>${i}</span><small>${o}</small></button>`).join("")}</div>
     <p class="st-label">The mood</p>
-    <div class="st-mood"><span>Effect</span><div class="st-chips">${Object.entries(MOOD_EFFECTS).map(([k, e]) => `<button class="${(d.effect || 'none') === k ? 'on' : ''}" aria-pressed="${(d.effect || 'none') === k}" onclick="stMood('effect','${k}')">${e.name}</button>`).join('')}</div></div>
-    <div class="st-mood"><span>Atmosphere <small>(blend up to 3)</small></span><div class="st-chips">${Object.entries(MOOD_ATMOS).map(([k, e]) => `<button class="${moodList(d.atmos).includes(k) ? 'on' : ''}" aria-pressed="${moodList(d.atmos).includes(k)}" onclick="stMood('atmos','${k}')"><i style="${atmosSwatch(k)}"></i>${e.name}</button>`).join('')}</div></div>
-    <div class="st-mood"><span>How they open it</span><div class="st-chips">${Object.entries(MOOD_MOMENTS).map(([k, e]) => `<button class="${(d.moment || 'seal') === k ? 'on' : ''}" aria-pressed="${(d.moment || 'seal') === k}" onclick="stMood('moment','${k}')">${e.name}</button>`).join('')}</div></div>
-    <p class="st-label">Sticker set <span class="st-count">${(d.decor || []).length} of 6</span></p><p class="st-hint left">Scattered across every non-freeform page.</p>${stkPicker('stDecor', d.decor || [])}
-    <details class="st-ai"><summary>✧ AI writing partner</summary><p class="st-hint left">Describe who it’s for and your memories. AI drafts a whole new set of pages (you’ll be asked before anything is replaced).</p><textarea id="canvas-prompt" rows="4" placeholder="Who it’s for, the occasion and a few memories…"></textarea><button id="canvas-generate" onclick="canvasAI()">Draft pages with AI</button></details>`;
-}
-function stMood(k, v) {
-  checkpoint();
-  if (k === 'atmos') { const cur = moodList(draft.atmos); draft.atmos = cur.includes(v) ? cur.filter(x => x !== v) : [...cur, v].slice(-3); if (!draft.atmos.length) draft.atmos = [v]; }
-  else draft[k] = v;
-  stSaved(); stTab('letter');
-}
-function stTab(t) { ST.panel = t; const p = document.querySelector('#st-panel-body'); if (!p) return; p.innerHTML = t === 'letter' ? stLetterPanel() : stPagePanel(); document.querySelectorAll('.st-tabs button').forEach(b => { const on = b.dataset.t === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }); stPanelOpen(); }
-function stPanelOpen() { document.querySelector('.st-panel')?.classList.add('open'); }
-
-/* ---------- Render ---------- */
-studio = function () {
-  stopMusic(); jrExit();
-  const pk = studioTab + ':' + idx; if (FF.pk !== pk) { FF.pk = pk; FF.sel = []; FF.editing = null; FF.tool = 'select'; }
-  if (studioTab === 'design') studioTab = 'memory';
-  if (!draft.scenes.length) draft.scenes = blank().scenes;
-  idx = Math.max(0, Math.min(idx, draft.scenes.length - 1));
-  const song = draft.music ? (draft.music === 'Custom song' ? (draft.musicName || 'Your song') : draft.music) : 'Add music';
-  app.innerHTML = `<div class="st">
+    <div class="st-mood"><span>Effect</span><div class="st-chips">${Object.entries(MOOD_EFFECTS).map(([e,o])=>`<button class="${(t.effect||"none")===e?"on":""}" aria-pressed="${(t.effect||"none")===e}" onclick="stMood('effect','${e}')">${o.name}</button>`).join("")}</div></div>
+    <div class="st-mood"><span>Atmosphere <small>(blend up to 3)</small></span><div class="st-chips">${Object.entries(MOOD_ATMOS).map(([e,o])=>`<button class="${moodList(t.atmos).includes(e)?"on":""}" aria-pressed="${moodList(t.atmos).includes(e)}" onclick="stMood('atmos','${e}')"><i style="${atmosSwatch(e)}"></i>${o.name}</button>`).join("")}</div></div>
+    <div class="st-mood"><span>How they open it</span><div class="st-chips">${Object.entries(MOOD_MOMENTS).map(([e,o])=>`<button class="${(t.moment||"seal")===e?"on":""}" aria-pressed="${(t.moment||"seal")===e}" onclick="stMood('moment','${e}')">${o.name}</button>`).join("")}</div></div>
+    <p class="st-label">Sticker set <span class="st-count">${(t.decor||[]).length} of 6</span></p><p class="st-hint left">Scattered across every non-freeform page.</p>${stkPicker("stDecor",t.decor||[])}
+    <details class="st-ai"><summary>\u2727 AI writing partner</summary><p class="st-hint left">Describe who it\u2019s for and your memories. AI drafts a whole new set of pages (you\u2019ll be asked before anything is replaced).</p><textarea id="canvas-prompt" rows="4" placeholder="Who it\u2019s for, the occasion and a few memories\u2026"></textarea><button id="canvas-generate" onclick="canvasAI()">Draft pages with AI</button></details>`}function stMood(t,s){if(checkpoint(),t==="atmos"){const e=moodList(draft.atmos);draft.atmos=e.includes(s)?e.filter(o=>o!==s):[...e,s].slice(-3),draft.atmos.length||(draft.atmos=[s])}else draft[t]=s;stSaved(),stTab("letter")}function stTab(t){ST.panel=t;const s=document.querySelector("#st-panel-body");s&&(s.innerHTML=t==="letter"?stLetterPanel():stPagePanel(),document.querySelectorAll(".st-tabs button").forEach(e=>{const o=e.dataset.t===t;e.classList.toggle("on",o),e.setAttribute("aria-selected",o)}),stPanelOpen())}function stPanelOpen(){document.querySelector(".st-panel")?.classList.add("open")}studio=function(){stopMusic(),jrExit();const t=studioTab+":"+idx;FF.pk!==t&&(FF.pk=t,FF.sel=[],FF.editing=null,FF.tool="select"),studioTab==="design"&&(studioTab="memory"),draft.scenes.length||(draft.scenes=blank().scenes),idx=Math.max(0,Math.min(idx,draft.scenes.length-1));const s=draft.music?draft.music==="Custom song"?draft.musicName||"Your song":draft.music:"Add music";app.innerHTML=`<div class="st">
     <div class="st-bar">
-      <div class="st-name-wrap"><input class="st-name" value="${esc(draft.title)}" aria-label="Letter title" oninput="stEdit(this,v=>{draft.title=v;const t=document.querySelector('.st-sheet .st-title-field');if(studioTab==='opening'&&t){t.value=v;stGrow(t)}})"><span id="st-status" class="st-status">${session ? 'Saved' : 'Saved on this device'}</span></div>
+      <div class="st-name-wrap"><input class="st-name" value="${esc(draft.title)}" aria-label="Letter title" oninput="stEdit(this,v=>{draft.title=v;const t=document.querySelector('.st-sheet .st-title-field');if(studioTab==='opening'&&t){t.value=v;stGrow(t)}})"><span id="st-status" class="st-status">${session?"Saved":"Saved on this device"}</span></div>
       <div class="st-actions">
         <button class="st-icon" onclick="historyStep(true)" aria-label="Undo" title="Undo (Ctrl+Z)">${ICON.undo}</button><button class="st-icon" onclick="historyStep(false)" aria-label="Redo" title="Redo (Ctrl+Shift+Z)">${ICON.redo}</button>
-        <button class="st-songbtn" onclick="openSound()" title="Soundtrack">${ICON.music}<span>${esc(song)}</span></button>
+        <button class="st-songbtn" onclick="openSound()" title="Soundtrack">${ICON.music}<span>${esc(s)}</span></button>
         <button onclick="jrPreviewFrom(draft,studio)">${ICON.play}<span>Read it</span></button>
-        ${session ? '<button class="st-hide-sm" onclick="persist(\'draft\').then(r=>r&&stSaved(\'Saved to your account\'))">Save</button>' : ''}
+        ${session?`<button class="st-hide-sm" onclick="persist('draft').then(r=>r&&stSaved('Saved to your account'))">Save</button>`:""}
         <button class="primary" onclick="delivery()">Seal &amp; send</button>
       </div>
     </div>
@@ -164,22 +34,7 @@ studio = function () {
       <nav class="st-pages" aria-label="Pages">${stPages()}</nav>
       <section class="st-stage" aria-label="Page editor">${stSheet()}<p id="notice" class="notice st-notice" role="status" aria-live="polite"></p></section>
       <aside class="st-panel">
-        <div class="st-tabs" role="tablist"><button role="tab" data-t="page" class="${ST.panel === 'page' ? 'on' : ''}" aria-selected="${ST.panel === 'page'}" onclick="stTab('page')">This page</button><button role="tab" data-t="letter" class="${ST.panel === 'letter' ? 'on' : ''}" aria-selected="${ST.panel === 'letter'}" onclick="stTab('letter')">Letter</button></div>
-        <div id="st-panel-body" class="st-panel-body">${ST.panel === 'letter' ? stLetterPanel() : stPagePanel()}</div>
+        <div class="st-tabs" role="tablist"><button role="tab" data-t="page" class="${ST.panel==="page"?"on":""}" aria-selected="${ST.panel==="page"}" onclick="stTab('page')">This page</button><button role="tab" data-t="letter" class="${ST.panel==="letter"?"on":""}" aria-selected="${ST.panel==="letter"}" onclick="stTab('letter')">Letter</button></div>
+        <div id="st-panel-body" class="st-panel-body">${ST.panel==="letter"?stLetterPanel():stPagePanel()}</div>
       </aside>
-    </div></div>`;
-  document.querySelectorAll('.st-sheet textarea').forEach(stGrow);
-  if (document.querySelector('#ff-paper')) ffBind();
-  document.querySelector('.st-page.on')?.scrollIntoView({block: 'nearest', inline: 'center'});
-};
-// Picking a sticker from the panel refreshes the panel only.
-const stBaseStkRefresh = stkRefresh;
-stkRefresh = function () { const el = document.querySelector('.st-panel .stk-picker'); if (el) { el.outerHTML = el.dataset.pick === 'stDecor' ? stkPicker('stDecor', draft.decor || []) : stkPicker(); return; } stBaseStkRefresh(); };
-// Keep the freeform inspector in sync and keep the page list fresh after undo.
-const stBaseRedraw = redraw;
-redraw = function () { stBaseRedraw(); const i = document.querySelector('#object-inspector'); if (i) i.innerHTML = objectControls(); };
-addEventListener('keydown', e => {
-  if (!document.querySelector('.st') || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return;
-  if (document.activeElement?.isContentEditable || (/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '') && !document.activeElement.classList.contains('st-name'))) return;
-  e.preventDefault(); historyStep(!e.shiftKey);
-});
+    </div></div>`,document.querySelectorAll(".st-sheet textarea").forEach(stGrow),document.querySelector("#ff-paper")&&ffBind(),document.querySelector(".st-page.on")?.scrollIntoView({block:"nearest",inline:"center"})};const stBaseStkRefresh=stkRefresh;stkRefresh=function(){const t=document.querySelector(".st-panel .stk-picker");if(t){t.outerHTML=t.dataset.pick==="stDecor"?stkPicker("stDecor",draft.decor||[]):stkPicker();return}stBaseStkRefresh()};const stBaseRedraw=redraw;redraw=function(){stBaseRedraw();const t=document.querySelector("#object-inspector");t&&(t.innerHTML=objectControls())},addEventListener("keydown",t=>{!document.querySelector(".st")||!(t.ctrlKey||t.metaKey)||t.key.toLowerCase()!=="z"||document.activeElement?.isContentEditable||/INPUT|TEXTAREA/.test(document.activeElement?.tagName||"")&&!document.activeElement.classList.contains("st-name")||(t.preventDefault(),historyStep(!t.shiftKey))});

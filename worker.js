@@ -377,10 +377,20 @@ async function ai(d, env) {
   const journey = d.mode === 'journey';
   let system = 'You are a thoughtful personal letter assistant. Preserve the writer’s voice. Never invent specific shared memories; use editable placeholders for missing details.';
   if (d.mode === 'chat') system += ' Act as a conversational creative partner inside a scrapbook editor. Ask one specific question at a time, respond to the writer’s answers, and suggest concrete scene ideas. Keep replies short. Do not claim to edit the canvas. When asked for text, provide a ready-to-use draft.';
+  /* v18 · The quiet helper. It never writes the letter; it nudges and polishes. */
+  const lang = ' Always reply in the same language and script the writer uses: English, Urdu (Nastaliq/Arabic script) or Roman Urdu (Urdu written in English letters). Never translate.';
+  if (d.mode === 'ideas') system += ' Give 5 short, specific, gentle questions or prompts (max 14 words each) that would help the writer find what to say on this page of their letter. Draw on the context given. Do not write the letter. Return only JSON: {"ideas":["...", "..."]}.' + lang;
+  if (d.mode === 'polish') {
+    const how = {fix: 'Fix spelling, grammar and punctuation only. Change nothing else.', warmer: 'Make it a little warmer and more tender, keeping every fact and the writer\'s own phrasing where possible.', shorter: 'Make it shorter and clearer, keeping the meaning and the writer\'s voice.', poetic: 'Make it gently more poetic and vivid, without adding any new facts, names or memories.'}[d.style] || 'Fix spelling and grammar only.';
+    system += ' You polish the writer\'s own words. ' + how + ' Keep paragraph breaks. Never add new memories, names, places or claims. Return only the revised text, with no preface or quotes.' + lang;
+  }
+  if (d.mode === 'recommend') system += ' Suggest 4 chapter questions for this letter (each max 12 words, warm and specific to the occasion, tone and relationship), each with a one-line reason (max 14 words). Return only JSON: {"questions":[{"q":"...","why":"..."}]}.' + lang;
+  const wantsJson = ['ideas', 'recommend'].includes(d.mode);
   if (journey) system += ' Return only a JSON object with title, intro, ending, and scenes (3 to 8 objects, each with title, body, secret strings). Follow the requested number of scenes. Build a coherent emotional arc, distinct chapters, short vivid prose, and a meaningful final letter. Use bracketed placeholders for missing facts and photo suggestions. Avoid generic filler and fabricated events.';
   const payload = {model: env.GROQ_MODEL || 'openai/gpt-oss-20b', messages: [{role: 'system', content: system}, {role: 'user', content: String(d.prompt || '').slice(0, 12000)}], max_completion_tokens: 8192};
   if (payload.model.includes('gpt-oss')) payload.reasoning_effort = 'low';
-  if (journey) payload.response_format = {type: 'json_object'};
+  if (journey || wantsJson) payload.response_format = {type: 'json_object'};
+  if (['ideas', 'polish', 'recommend'].includes(d.mode)) payload.max_completion_tokens = 2048;
   let result;
   try {
     const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + key, 'User-Agent': 'Dearloom/1.0 (Workers)'}, body: JSON.stringify(payload)});
@@ -388,6 +398,9 @@ async function ai(d, env) {
     if (!r.ok) return json({error: `Groq HTTP ${r.status} | model=${payload.model} | response: ${t.replaceAll(key, '[REDACTED]').slice(0, 4000)}`}, r.status === 429 ? 429 : 502);
     result = JSON.parse(t).choices[0].message.content;
   } catch (e) { return json({error: 'Groq ' + String(e.message).replaceAll(key, '[REDACTED]')}, 502); }
+  if (wantsJson) { try { const j = JSON.parse(result), s = v => String(v ?? '').slice(0, 300);
+    if (d.mode === 'ideas') return json({ideas: (j.ideas || []).slice(0, 6).map(s)});
+    return json({questions: (j.questions || []).slice(0, 5).map(x => ({q: s(x.q), why: s(x.why)}))}); } catch (e) { return json({error: 'The helper sent something unexpected. Try again.'}, 502); } }
   if (!journey) return json({text: result});
   try {
     const j = JSON.parse(result); need(j && Array.isArray(j.scenes) && j.scenes.length >= 1 && j.scenes.length <= 8, 'bad shape');

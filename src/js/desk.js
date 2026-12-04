@@ -1,3 +1,6 @@
+/* ################################################################
+   desk.js
+   ################################################################ */
 /* ==================================================================
    Dearloom (v16) · The writing desk
    The letter maker, rebuilt around one idea: one calm question at a
@@ -38,10 +41,11 @@ function dkExampleLetter(k) {
 }
 
 /* ---------- Desk colours ---------- */
-const DK_DESKS = {cream: ['Cream', '#f3ebdc'], candle: ['Candlelit', '#1c1511'], midnight: ['Midnight', '#11162a'], rose: ['Rose', '#f5e4e2']};
-const dkDesk = () => { try { const v = localStorage.getItem('unfoldDeskTheme'); return DK_DESKS[v] ? v : 'cream'; } catch (e) { return 'cream'; } };
-function dkDeskApply() { const v = dkDesk(); if (v === 'cream') delete document.body.dataset.desk; else document.body.dataset.desk = v; document.querySelector('meta[name=theme-color]')?.setAttribute('content', DK_DESKS[v][1]); }
-const dkDesksHTML = () => `<div class="dk-desks" role="group" aria-label="Desk colour"><span>Desk</span>${Object.entries(DK_DESKS).map(([k, [n, c]]) => `<button class="dk-desk ${dkDesk() === k ? 'on' : ''}" data-dk="desk" data-arg="${k}" style="--sw:${c}" title="${n}" aria-label="${n} desk" aria-pressed="${dkDesk() === k}"></button>`).join('')}</div>`;
+const DK_DESKS = {day: ['Day', '#c9a272', '☀'], night: ['Night', '#3b2618', '☾']};
+const DK_DESK_LEGACY = {cream: 'day', rose: 'day', candle: 'night', midnight: 'night'};
+const dkDesk = () => { try { let v = localStorage.getItem('unfoldDeskTheme'); v = DK_DESK_LEGACY[v] || v; return DK_DESKS[v] ? v : 'day'; } catch (e) { return 'day'; } };
+function dkDeskApply() { const v = dkDesk(); document.body.dataset.desk = v; document.querySelector('meta[name=theme-color]')?.setAttribute('content', DK_DESKS[v][1]); }
+const dkDesksHTML = () => `<div class="dk-desks" role="group" aria-label="Desk light"><span>Desk</span>${Object.entries(DK_DESKS).map(([k, [n, , ic]]) => `<button class="dk-desk ${dkDesk() === k ? 'on' : ''}" data-dk="desk" data-arg="${k}" aria-pressed="${dkDesk() === k}" title="${n}"><i aria-hidden="true">${ic}</i>${n}</button>`).join('')}</div>`;
 
 /* ---------- Screens ---------- */
 const DK_TABS = [
@@ -559,3 +563,285 @@ addEventListener('keydown', e => {
   else if (e.key === 'Escape' && !document.querySelector('#dk-sheet')?.hidden) DK_ACT.sheetClose();
 });
 addEventListener('resize', () => { if (DK.active) dkPreviewSoon(); });
+;
+/* ################################################################
+   v18 · Instant live preview
+   Words appear in the preview as you type, on the very next frame.
+   A normal keystroke only swaps the parts of the page that changed (the
+   paragraph you're typing in). Photos, stickers and the page itself stay
+   put, so nothing flickers or reloads. A full redraw happens only when
+   you move to another page or change the look.
+   ################################################################ */
+/* A light copy for the preview: no deep copy of photos on every frame. */
+mkPlayableKeep = function () {
+  const x = {...draft, scenes: (draft.scenes || []).map(s => ({...s}))}, A = mkAuto(x);
+  if (!String(x.title || '').trim()) x.title = A.title; if (!String(x.intro || '').trim()) x.intro = A.intro; if (!String(x.ending || '').trim()) x.ending = A.ending;
+  return x;
+};
+const dkLookKey = (pos) => JSON.stringify([pos, draft.look, draft.paper, draft.border, draft.font, draft.titleFont, draft.ink, draft.world, draft.atmos, draft.decor, draft.sprinkle, draft.effect, draft.envelope, draft.sealColor, draft.sealMark, (draft.decoPages || draft.deco || null) && JSON.stringify(draft.decoPages || draft.deco), draft.scenes?.length, draft.lang]);
+function dkRefit(host) {
+  host.querySelectorAll('.mk-realbox').forEach(b => { const r = b.firstElementChild, k = Math.min(1, b.clientWidth / MK_PAGE_W); if (!k) return; r.style.transform = `scale(${k})`; b.style.height = Math.ceil(r.offsetHeight * k) + 'px'; });
+}
+/* Swap only the changed parts of the page's text; true if that was enough. */
+function dkPatch(host, d, pos) {
+  const paper = host.querySelector('.mk-real .jr-paper'); if (!paper) return false;
+  const keep = viewData; let inner; viewData = d;
+  try { inner = bkInner(pos, {i: 1}); } catch (e) { return false; } finally { viewData = keep; }
+  const tmp = document.createElement('div'); tmp.innerHTML = inner.html;
+  /* The border and hand-placed decorations are added when the page is dressed; leave them be. */
+  const dressed = el => el.matches?.('.lk-b,.lk-deco,.lk-di');
+  const oldKids = [...paper.children].filter(el => !dressed(el)), newKids = [...tmp.children].filter(el => !dressed(el));
+  if (oldKids.length !== newKids.length) return false;
+  for (let i = 0; i < newKids.length; i++) if (oldKids[i].outerHTML !== newKids[i].outerHTML) oldKids[i].replaceWith(newKids[i]);
+  return true;
+}
+dkPreview = function () {
+  clearTimeout(DK.pt);
+  const pos = DK.sheetPos ?? dkPreviewPos(), at = moodList(draft.atmos).filter(k => MOOD_ATMOS[k]);
+  const p = pos === 'env' ? 'env' : Math.min(+pos, draft.scenes.length), key = dkLookKey(p), d = mkPlayableKeep();
+  const side = document.querySelector('#dk-side'), mini = document.querySelector('#dk-mini');
+  const targets = [];
+  if (side && getComputedStyle(side).display !== 'none') targets.push([side, 'side']);
+  if (mini && getComputedStyle(mini).display !== 'none') targets.push([mini, 'mini']);
+  for (const [host, kind] of targets) {
+    const pv = host.querySelector('.dk-pv');
+    if (pv && pv.dataset.key === key && p !== 'env') {
+      if (dkPatch(host, d, p)) { dkRefit(host); if (kind === 'side') { const m = host.querySelector('.dk-side-meta'); if (m) m.innerHTML = `<span>${esc(WORLDS[worldOf(draft)].name)}</span><span>${esc(draft.music || 'No music')}</span>`; } continue; }
+    }
+    const page = p === 'env' ? mkEnvelopeHTML(draft) : mkReal(d, p);
+    const box = `<div class="dk-pv ${p === 'env' ? 'env' : ''}" data-key="${esc(key)}" style="--atmos:${atmosGradient(at.length ? at : ['candle'])}">${page}</div>`;
+    host.innerHTML = kind === 'side' ? `<p class="dk-side-k">Your letter</p>${box}<div class="dk-side-meta"><span>${esc(WORLDS[worldOf(draft)].name)}</span><span>${esc(draft.music || 'No music')}</span></div><button class="dk-cta-read" data-dk="read">▶ Read it as they will</button>` : `${box}<span class="dk-mini-tap">Tap to see it</span>`;
+    if (p !== 'env') mkFit(host, d);
+  }
+  const sh = document.querySelector('#dk-sheet:not([hidden]) #dk-sheet-body'); if (sh) dkSheetBody();
+};
+;
+/* ################################################################
+   v18 · A real word processor at the desk
+   The full toolbar sits above the text you're writing (sticky as you
+   scroll), and a small bar pops up whenever you select words: bold,
+   italic, underline, strikethrough, ink colour, highlight, size and the
+   letter fonts. Everything is cleaned before anyone else sees it.
+   ################################################################ */
+const DK_BUBBLE_FONTS = [['Handwritten', 'Caveat'], ['Neat hand', 'Patrick Hand'], ['Flowing', 'Dancing Script'], ['Calligraphy', 'Pinyon Script'], ['Typewriter', 'Special Elite'], ['Elegant', 'Playfair Display'], ['Book', 'Literata']];
+function rtDivider() { if (!rtRestore()) return; checkpoint(); document.execCommand('insertHTML', false, '<hr><p><br></p>'); rtInput(RT.el); }
+function rtSizeStep(dir) {
+  if (!rtRestore()) return;
+  const n = parseFloat(getComputedStyle(getSelection().anchorNode?.parentElement || RT.el).fontSize) || RT_BASE;
+  const list = RT_SIZES, i = list.findIndex(x => x >= Math.round(n * RT_BASE / (parseFloat(getComputedStyle(RT.el).fontSize) || RT_BASE)));
+  const next = list[Math.max(0, Math.min(list.length - 1, (i < 0 ? 4 : i) + dir))];
+  rtSize(next);
+}
+/* The full bar: the existing toolbar, plus a divider button. */
+function dkToolbar() {
+  return rtBar().replace('<button type="button" class="rt-b rt-word"', `<button type="button" class="rt-b" onmousedown="event.preventDefault()" onclick="rtDivider()" title="Decorative divider" aria-label="Decorative divider"><svg viewBox="0 0 20 20"><path d="M2 10h5M13 10h5"/><path d="M10 7.5l2.5 2.5-2.5 2.5-2.5-2.5z"/></svg></button><button type="button" class="rt-b rt-word"`);
+}
+{ const g0 = dkGo; dkGo = function (screen) {
+  const r = g0.apply(this, arguments);
+  if (DK.screen === 'write') {
+    const first = document.querySelector('.dk-card .dk-rt')?.closest('.dk-field');
+    if (first && !document.querySelector('#rt-bar')) first.insertAdjacentHTML('beforebegin', dkToolbar().replace('class="rt-bar"', 'class="rt-bar dk-bar-tools"'));
+  }
+  return r;
+}; }
+/* The bubble that pops up over a selection. */
+function dkBubbleHTML() {
+  const b = (act, ic, label, state) => `<button type="button" onmousedown="event.preventDefault()" onclick="${act}" aria-label="${label}" title="${label}"${state ? ` data-state="${state}"` : ''}>${ic}</button>`;
+  return `<div class="dk-bubble" id="dk-bubble" role="toolbar" aria-label="Format selection" hidden>
+    ${b("rtCmd('bold')", '<b>B</b>', 'Bold', 'bold')}${b("rtCmd('italic')", '<i>I</i>', 'Italic', 'italic')}${b("rtCmd('underline')", '<u>U</u>', 'Underline', 'underline')}${b("rtCmd('strikeThrough')", '<s>S</s>', 'Strikethrough', 'strikeThrough')}
+    <span class="dk-bsep"></span>${b('rtSizeStep(-1)', 'A<small>−</small>', 'Smaller')}${b('rtSizeStep(1)', 'A<small>+</small>', 'Bigger')}
+    <span class="dk-bsep"></span>${RT_COLORS.slice(0, 6).map(c => `<button type="button" class="dk-bsw" onmousedown="event.preventDefault()" onclick="rtCmd('foreColor','${c}')" style="--c:${c}" aria-label="Ink colour ${c}" title="Ink"></button>`).join('')}
+    <button type="button" class="dk-bsw hl" onmousedown="event.preventDefault()" onclick="rtCmd('hiliteColor','#fff1a8')" aria-label="Highlight" title="Highlight"></button>
+    <span class="dk-bsep"></span><select aria-label="Letter font" onmousedown="RT.keepSel=1" onchange="rtFont(this.value);this.selectedIndex=0"><option value="">Font</option>${DK_BUBBLE_FONTS.map(([n, f]) => `<option value="${f}" style="font-family:'${f}'">${n}</option>`).join('')}</select>
+  </div>`;
+}
+function dkBubble() {
+  let bub = document.querySelector('#dk-bubble');
+  const sel = getSelection(), host = RT.el && document.querySelector('.dk') && RT.el.closest('.dk');
+  if (!host || !sel.rangeCount || sel.isCollapsed || !RT.el.contains(sel.anchorNode)) { if (bub && !bub.matches(':focus-within')) bub.hidden = true; return; }
+  if (!bub) { document.querySelector('.dk').insertAdjacentHTML('beforeend', dkBubbleHTML()); bub = document.querySelector('#dk-bubble'); }
+  const r = sel.getRangeAt(0).getBoundingClientRect(); if (!r.width && !r.height) return;
+  bub.hidden = false;
+  const touch = matchMedia('(pointer:coarse)').matches, bw = bub.offsetWidth, bh = bub.offsetHeight;
+  /* On phones the system's copy/paste menu sits above the selection, so ours goes below. */
+  let top = touch ? r.bottom + 12 : r.top - bh - 10; if (top < 8) top = r.bottom + 10; if (top + bh > innerHeight - 8) top = Math.max(8, r.top - bh - 10);
+  const left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2));
+  bub.style.transform = `translate(${Math.round(left)}px,${Math.round(top)}px)`;
+  bub.querySelectorAll('[data-state]').forEach(x => { let on = false; try { on = document.queryCommandState(x.dataset.state); } catch (e) {} x.classList.toggle('on', on); });
+}
+document.addEventListener('selectionchange', () => { cancelAnimationFrame(DK.bubT); DK.bubT = requestAnimationFrame(dkBubble); });
+addEventListener('scroll', () => { const b = document.querySelector('#dk-bubble'); if (b && !b.hidden) dkBubble(); }, {passive: true});
+;
+/* ################################################################
+   v18 · Real wax at the desk, on envelopes and on the home page
+   ################################################################ */
+{ const m0 = mkEnvelopeHTML; mkEnvelopeHTML = function (d) {
+  const L = lookOf(d), S = LOOK_SEALS[L.seal];
+  return m0.apply(this, arguments).replace(/<span class="seal">[\s\S]*?<\/span><\/div>$/, `<span class="seal dl-real">${dlWaxSVG({colors: S, mark: L.mark, seed: d._sid || d.title || 'env'})}</span></div>`);
+}; }
+dkExampleArt = function (x) {
+  const t = LOOK_THEMES[x.d.look], E = LOOK_ENVS[t.env], S = LOOK_SEALS[t.seal];
+  return `<span class="dk-envart" style="background:linear-gradient(165deg,${E.c[0]},${E.c[2]})"><span class="dl-real">${dlWaxSVG({colors: S, mark: t.mark, seed: x.k})}</span></span>`;
+};
+function dkWaxBackgrounds() {
+  const r = document.documentElement.style, W = LOOK_SEALS.wine;
+  if (!r.getPropertyValue('--wax-tab')) { r.setProperty('--wax-tab', dlWaxURL({colors: W, seed: 'tab', shadow: false})); r.setProperty('--wax-tick', dlWaxURL({colors: W, seed: 'tick', shadow: false})); }
+}
+{ const g0 = dkGo; dkGo = function () {
+  dkWaxBackgrounds(); const r = g0.apply(this, arguments);
+  const L = lookOf(draft), S = LOOK_SEALS[L.seal], seed = draft._sid || draft.title || 'send';
+  document.querySelectorAll('.dk .dk-wax').forEach(w => { w.innerHTML = dlWaxSVG({colors: S, mark: L.mark, seed, shadow: false}); w.classList.add('dl-real'); });
+  document.querySelectorAll('.dk-sent .seal-stamp').forEach(w => { w.innerHTML = dlWaxSVG({colors: S, mark: L.mark, seed}); w.classList.add('dl-real'); });
+  return r;
+}; }
+{ const b0 = dkBegin; dkBegin = function () { dkWaxBackgrounds(); return b0.apply(this, arguments); }; }
+;
+/* ################################################################
+   v18 · Home page: an envelope that opens as you scroll
+   The seal cracks, the flap swings open and the letter slides out.
+   Tap the seal to open it without scrolling; with less motion it simply
+   shows open. One value (--p, 0→1) drives everything with transforms,
+   so scrolling stays smooth.
+   ################################################################ */
+function hmEnvelopeHTML() {
+  const wax = dlWaxSVG({colors: LOOK_SEALS.wine, mark: '✳', seed: 'home'});
+  return `<div class="hm-env" style="--p:0" role="img" aria-label="A sealed envelope that opens to reveal a handwritten letter">
+    <div class="hm-env-back"></div>
+    <div class="hm-letter"><p class="hm-l-k">A letter, kept</p><p class="hm-l-t">Dear you,</p><p class="hm-l-b">Some words deserve more than a message. These ones are for keeping.</p><i></i><i></i><i class="s"></i><p class="hm-l-sig">with love, always</p></div>
+    <div class="hm-env-front"><span class="hm-stamp" aria-hidden="true"><b>✳</b><small>Dearloom · 1st class</small></span><span class="hm-postmark" aria-hidden="true"></span><span class="hm-to">For someone special</span></div>
+    <div class="hm-env-flap"></div>
+    <button class="hm-seal" aria-label="Break the seal"><span class="h l">${wax}</span><span class="h r">${wax}</span><svg class="dl-crack" viewBox="0 0 100 100" aria-hidden="true"><polyline points="${DL_CRACK}"/></svg></button>
+    <p class="hm-hint">Scroll, or tap the seal</p></div>`;
+}
+const HM = {raf: 0, auto: 0};
+function hmEnvSet(p) {
+  const env = document.querySelector('.hm-env'); if (!env) return;
+  p = Math.max(0, Math.min(1, p)); env.style.setProperty('--p', p.toFixed(4));
+  env.classList.toggle('cracked', p > .06); env.classList.toggle('up', p > .27); env.classList.toggle('out', p > .45);
+}
+function hmEnvScroll() {
+  if (HM.auto) return;
+  const env = document.querySelector('.hm-env'), hero = document.querySelector('.lib-hero'); if (!env || !hero) return;
+  cancelAnimationFrame(HM.raf); HM.raf = requestAnimationFrame(() => { const h = hero.offsetHeight || innerHeight; hmEnvSet(Math.max(+env.dataset.min || 0, scrollY / (h * .5))); });
+}
+function hmEnvOpen() {
+  const env = document.querySelector('.hm-env'); if (!env) return;
+  const from = +getComputedStyle(env).getPropertyValue('--p') || 0, t0 = performance.now(), dur = dlCalm() ? 1 : 2200;
+  HM.auto = 1; env.dataset.min = 1;
+  const step = now => { const k = Math.min(1, (now - t0) / dur), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; hmEnvSet(from + (1 - from) * e); if (k < 1) requestAnimationFrame(step); else HM.auto = 0; };
+  requestAnimationFrame(step);
+  try { psPlay?.('wax'); setTimeout(() => psPlay?.('slide'), 700); } catch (e) {}
+}
+{ const h1 = home; home = function () {
+  const r = h1.apply(this, arguments);
+  const art = document.querySelector('.lib-hero .lib-art');
+  if (art && !art.querySelector('.hm-env')) {
+    art.querySelector('svg[role=img]')?.remove();
+    art.insertAdjacentHTML('beforeend', hmEnvelopeHTML());
+    art.querySelector('.hm-seal').addEventListener('click', hmEnvOpen);
+    if (dlCalm()) { const e = art.querySelector('.hm-env'); e.dataset.min = 1; hmEnvSet(1); } else hmEnvSet(0);
+  }
+  return r;
+}; }
+addEventListener('scroll', hmEnvScroll, {passive: true});
+;
+/* ################################################################
+   v18 · The quiet helper (AI via Groq)
+   A small ✧ beside each text box: ideas when you're stuck, or polish
+   your own words (fix, warmer, shorter, more poetic) in the language you
+   wrote in: English, Urdu or Roman Urdu. Results are always suggestions
+   you accept or dismiss; nothing is replaced without you.
+   On the occasion screen, the picks made for the letter are explained,
+   and it can suggest chapter questions to add with one tap.
+   It never writes the letter for you.
+   ################################################################ */
+const DK_AI_STYLES = [['ideas', '✧ Ideas when I’m stuck'], ['fix', 'Fix spelling & grammar'], ['warmer', 'Make it warmer'], ['shorter', 'Make it shorter'], ['poetic', 'Make it more poetic']];
+function dkAIContext(field) {
+  const occ = moodList(draft.occasion).join(', ') || 'no particular occasion', tone = moodList(draft.tone).join(', ') || 'not set', rel = moodList(draft.relation).join(', ') || 'not set';
+  let page = 'the opening of the letter';
+  if (field === 'ending') page = 'the final page of the letter';
+  if (field === 'body') { const s = draft.scenes[idx] || {}; page = `a chapter${s.title ? ' titled "' + s.title + '"' : ''}${s.ask ? ', answering the question "' + String(s.ask).replace(/\{to\}/g, dkTo() || 'them') + '"' : ''}`; }
+  return `Letter to: ${dkTo() || 'someone dear'}. They are the writer's: ${rel}. Occasion: ${occ}. Tone: ${tone}. This is ${page}.`;
+}
+function dkAIButtons() {
+  document.querySelectorAll('.dk-card .dk-rt').forEach(ed => {
+    const field = ed.closest('.dk-field'); if (!field || field.querySelector('.dk-ai-btn')) return;
+    field.style.position = 'relative';
+    field.insertAdjacentHTML('afterbegin', `<button type="button" class="dk-ai-btn" data-ai-for="${ed.dataset.field}" aria-haspopup="menu" aria-expanded="false" title="Writing help">✧ Help</button>`);
+  });
+}
+{ const g0 = dkGo; dkGo = function () { const r = g0.apply(this, arguments); if (DK.screen === 'write') dkAIButtons(); if (DK.screen === 'occasion') dkRecoCard(); return r; }; }
+document.addEventListener('click', async e => {
+  const btn = e.target.closest('.dk-ai-btn');
+  if (btn) {
+    e.preventDefault(); const open = document.querySelector('.dk-ai-menu'); if (open) { open.remove(); if (open.dataset.for === btn.dataset.aiFor) return; }
+    btn.setAttribute('aria-expanded', 'true');
+    btn.insertAdjacentHTML('afterend', `<div class="dk-ai-menu" role="menu" data-for="${btn.dataset.aiFor}">${DK_AI_STYLES.map(([k, n]) => `<button type="button" role="menuitem" data-ai-style="${k}">${n}</button>`).join('')}<small>Suggestions only. Your words stay yours.</small></div>`);
+    return;
+  }
+  const item = e.target.closest('[data-ai-style]');
+  if (item) { e.preventDefault(); const menu = item.closest('.dk-ai-menu'); const field = menu.dataset.for; menu.remove(); return dkAIRun(field, item.dataset.aiStyle); }
+  if (!e.target.closest('.dk-ai-menu')) document.querySelector('.dk-ai-menu')?.remove();
+  const use = e.target.closest('[data-ai-use]');
+  if (use) { e.preventDefault(); dkAIUse(use); }
+  const back = e.target.closest('[data-ai-back]');
+  if (back) { e.preventDefault(); const c = back.closest('.dk-ai-card'), ed = document.querySelector(`.dk-card .dk-rt[data-field="${c.dataset.field}"]`); if (ed) { ed.innerHTML = c.dataset.prev; RT.el = ed; rtInput(ed); dkPreviewSoon(); } c.remove(); notice('Your version is back.'); }
+  const no = e.target.closest('[data-ai-no]'); if (no) { e.preventDefault(); no.closest('.dk-ai-card')?.remove(); }
+  const add = e.target.closest('[data-ai-addq]'); if (add) { e.preventDefault(); checkpoint(); draft.scenes.push({...mkBlankScene(), ask: add.dataset.aiAddq}); dkChanged(); add.textContent = '✓ Added'; add.disabled = true; notice('Added as a new chapter.'); }
+});
+async function dkAIRun(field, style) {
+  const ed = document.querySelector(`.dk-card .dk-rt[data-field="${field}"]`); if (!ed) return;
+  const host = ed.closest('.dk-field'); host.parentElement.querySelectorAll('.dk-ai-card').forEach(c => c.remove());
+  if (!session) { host.insertAdjacentHTML('afterend', `<div class="dk-ai-card"><p>Writing help needs a free account, so the helper knows it's you.</p><div class="dk-row"><button class="dk-next sm" onclick="DK.active=false;auth()">Sign in</button><button class="dk-link" data-ai-no>Not now</button></div></div>`); return; }
+  const sel = getSelection(), useSel = sel.rangeCount && !sel.isCollapsed && ed.contains(sel.anchorNode);
+  const text = useSel ? sel.toString() : ed.innerText.trim();
+  if (style !== 'ideas' && !text) return notice('Write a few words first; the helper polishes your own words.');
+  const range = useSel ? sel.getRangeAt(0).cloneRange() : null;
+  host.insertAdjacentHTML('afterend', `<div class="dk-ai-card loading" aria-live="polite"><p>✧ Thinking…</p></div>`);
+  const card = host.nextElementSibling;
+  try {
+    const ctx = dkAIContext(field);
+    const r = style === 'ideas' ? await api('ai', {consent: true, mode: 'ideas', prompt: `${ctx}\nWhat they have written so far:\n${text || '(nothing yet)'}`})
+      : await api('ai', {consent: true, mode: 'polish', style, prompt: `${ctx}\nPolish this text:\n${text}`});
+    if (r.error) throw new Error(r.error);
+    card.classList.remove('loading');
+    if (style === 'ideas') {
+      card.innerHTML = `<p class="dk-ai-k">A few things you could write about</p><ul>${(r.ideas || []).map(q => `<li>${esc(q)}</li>`).join('')}</ul><div class="dk-row"><button class="dk-link" data-ai-no>Close</button></div>`;
+    } else {
+      DK.aiPending = {field, text: String(r.text || '').trim(), range, prev: ed.innerHTML};
+      card.innerHTML = `<p class="dk-ai-k">${{fix: 'Spelling & grammar fixed', warmer: 'A warmer version', shorter: 'A shorter version', poetic: 'A more poetic version'}[style]}${useSel ? ' of your selection' : ''}</p><div class="dk-ai-text" dir="auto">${esc(DK.aiPending.text).replace(/\n/g, '<br>')}</div><div class="dk-row"><button class="dk-next sm" data-ai-use>Use this</button><button class="dk-link" data-ai-no>Keep mine</button></div>${!useSel && /<(b|i|u|s|span|h\d|ul|ol|blockquote)\b/i.test(ed.innerHTML) ? '<small class="dk-note">Using this replaces the formatting in this box.</small>' : ''}`;
+    }
+  } catch (err) { card.classList.remove('loading'); card.innerHTML = `<p>${esc(err.message || 'The helper is unavailable right now.')}</p><div class="dk-row"><button class="dk-link" data-ai-no>Close</button></div>`; }
+}
+function dkAIUse(btn) {
+  const P = DK.aiPending; if (!P) return; const ed = document.querySelector(`.dk-card .dk-rt[data-field="${P.field}"]`); if (!ed) return;
+  checkpoint(); ed.focus();
+  if (P.range) { const s = getSelection(); s.removeAllRanges(); s.addRange(P.range); document.execCommand('insertText', false, P.text); }
+  else { ed.innerHTML = rtFromText(P.text); }
+  RT.el = ed; rtInput(ed); dkPreviewSoon(); DK.aiPending = null;
+  const card = btn.closest('.dk-ai-card'); if (card) { card.innerHTML = `<div class="dk-row"><span>✓ Used the helper’s version.</span><button class="dk-link" data-ai-back>Put mine back</button><button class="dk-link" data-ai-no>Close</button></div>`; card.dataset.prev = P.prev; card.dataset.field = P.field; }
+}
+/* Recommendations, with reasons, as soon as there's an occasion. */
+function dkRecoCard() {
+  const occ = moodList(draft.occasion)[0]; const host = document.querySelector('.dk-screen[data-screen="occasion"]'); if (!host || !occ) return;
+  host.querySelector('.dk-set')?.remove(); host.querySelector('.dk-reco')?.remove();
+  const t = LOOK_THEMES[draft.look], w = WORLDS[worldOf(draft)], song = draft.music && SONGS[draft.music], mo = MOOD_MOMENTS[draft.moment], tone = moodList(draft.tone)[0];
+  const why = (a, b) => `<span>${a}</span><small>${b}</small>`;
+  const rows = [
+    t && ['Look', why(t.name, t.blurb), 'theme'], w && ['World', why(w.name, w.blurb), 'world'],
+    ['Song', song ? why(esc(draft.music), SONGS[draft.music].mood) : why('No music', 'Add one any time'), 'music'],
+    mo && ['Opening', why(mo.name, mo.hint), 'opening']].filter(Boolean);
+  host.querySelector('.dk-foot')?.insertAdjacentHTML('beforebegin', `<section class="dk-reco" aria-label="Recommended for this letter"><p class="dk-kick">Recommended for ${esc(dkTo() || 'this letter')} · ${esc(occ.toLowerCase())}${tone ? ', ' + esc(tone.toLowerCase()) : ''}</p>
+    <ul>${rows.map(([k, v, go]) => `<li><b>${k}</b><div>${v}</div><button class="dk-link" data-dk="go" data-arg="${go}">Change</button></li>`).join('')}</ul>
+    <button class="dk-ai-q" type="button" onclick="dkRecoQuestions(this)">✧ Suggest chapter questions</button><div class="dk-reco-q"></div></section>`);
+}
+async function dkRecoQuestions(btn) {
+  const out = btn.nextElementSibling; if (!session) { out.innerHTML = `<p class="dk-note">Writing help needs a free account. <button class="dk-link" onclick="DK.active=false;auth()">Sign in</button></p>`; return; }
+  btn.disabled = true; btn.textContent = '✧ Thinking…';
+  try {
+    const r = await api('ai', {consent: true, mode: 'recommend', prompt: dkAIContext('body') + ` Chapters so far: ${draft.scenes.map(s => s.title || s.ask || '').filter(Boolean).join('; ') || 'none'}.`});
+    if (r.error) throw new Error(r.error);
+    out.innerHTML = `<ul>${(r.questions || []).map(x => `<li><div><span dir="auto">${esc(x.q)}</span><small dir="auto">${esc(x.why)}</small></div><button class="dk-chip" data-ai-addq="${esc(x.q)}">＋ Add</button></li>`).join('')}</ul>`;
+  } catch (e) { out.innerHTML = `<p class="dk-note">${esc(e.message || 'The helper is unavailable right now.')}</p>`; }
+  btn.disabled = false; btn.textContent = '✧ Suggest more questions';
+}

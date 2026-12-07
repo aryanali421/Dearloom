@@ -173,3 +173,33 @@ new MutationObserver(() => { const s = document.querySelector('.dk-signin .dk-ro
 /* Arriving from the email link. */
 { const code = new URLSearchParams(location.search).get('reset');
   if (code && /^[\w-]{20,100}$/.test(code)) { history.replaceState(null, '', location.pathname); const h0 = home; let once = true; home = function () { if (once) { once = false; return pwResetScreen(code); } return h0.apply(this, arguments); }; } }
+;
+/* ################################################################
+   v18.2 · What stays on this device
+   Kept on the device (preferences, harmless to leave):
+     less motion, how words appear, light/dark site, Day/Night desk,
+     desk sounds, and which photos/songs were already uploaded.
+   Kept while you're signed in or writing (your own work):
+     your sign-in, the letter you're writing (and its photos), a backup of
+     the previous letter, where you were on the desk, unsaved-changes flag.
+   Removed when you sign out, so the next person on a shared computer
+   doesn't see your letter. If the letter has changes that haven't reached
+   your account yet, you're asked first.
+   Never remembered: whether the home-page envelope was opened.
+   ################################################################ */
+const DL_PERSONAL_KEYS = ['unfoldDraft', 'unfoldDraftAt', 'unfoldDraftPrevious', 'unfoldDirty', 'unfoldDesk', 'unfoldAsk2', 'unfoldMaker'];
+function dlForgetLetter() {
+  DL_PERSONAL_KEYS.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+  try { dlPut('draft', {at: 0, s: ''}).catch(() => {}); } catch (e) {}
+  id = null; idx = 0; draft = typeof mkNewLetter === 'function' ? mkNewLetter() : blank(); save();
+  if (typeof DK !== 'undefined') { DK.screen = 'who'; DK.page = 'open'; DK.sid = null; DK.active = false; }
+}
+logout = async function () {
+  let unsynced = false;
+  try { unsynced = localStorage.getItem('unfoldDirty') === '1' && (typeof mkHasWork !== 'function' || mkHasWork(draft)); } catch (e) {}
+  if (unsynced && !confirm('Your letter has changes that haven’t been saved to your account yet.\n\nSign out anyway? They’ll be removed from this device.')) return;
+  try { await api('logout'); } catch (e) {}
+  session = null; try { localStorage.removeItem('unfoldSession'); } catch (e) {}
+  dlForgetLetter(); account(); home();
+  if (typeof notice === 'function') notice('Signed out. Your letters are safe in your account.');
+};

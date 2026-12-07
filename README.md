@@ -216,6 +216,12 @@ The free-hosting blueprint now creates a service called `dearloom`.
   - Readable small text on every desk colour, the header button in light mode, and Delete.
   - The preview envelope no longer clips names.
 
+## v18.3 · What's kept on this device
+- **Kept on the device (preferences):** less motion, how words appear, light/dark site, Day/Night desk, desk sounds, and which photos/songs were already uploaded.
+- **Kept while you write or are signed in:** your sign-in, the letter you're writing and its photos, a backup of the previous letter, where you were on the desk.
+- **Removed when you sign out:** the letter, its backup and your desk position, so the next person on a shared computer can't see it. If changes haven't reached your account yet, Dearloom asks first. Your letters stay safe in your account.
+- **Never remembered:** whether the home-page envelope was opened. Every visit starts sealed, at the top of the page.
+
 ## v18.2 · Tab icon and desk switch
 - A candle tab icon (`public/favicon.svg`) and a home-screen icon for phones (`public/apple-touch-icon.png`), linked from every page. To use your own logo instead, replace those two files and keep the names.
 - One Day/Night switch on the desk and in the ⋯ menu; fainter plank lines.

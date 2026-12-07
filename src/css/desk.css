@@ -1070,7 +1070,7 @@ body[data-desk] .dk-side .dk-pv:after{top:-9px;right:-14px;rotate:32deg}
 .hm-stamp{position:absolute;right:5%;bottom:10%;width:13%;aspect-ratio:4/5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#f6e9e2;color:#8e2f3c;
   outline:2px dashed #fff;outline-offset:-4px;box-shadow:0 0 0 3px #fffaf2,0 2px 4px rgba(0,0,0,.2);rotate:4deg}
 .hm-stamp b{font:400 clamp(14px,2vw,22px) 'Fraunces',Georgia,serif}.hm-stamp small{font:400 6px/1.1 'Special Elite',monospace;text-align:center}
-.hm-postmark{position:absolute;right:13%;bottom:15%;width:22%;aspect-ratio:1;border-radius:50%;border:1.5px solid rgba(70,40,30,.35);box-shadow:inset 0 0 0 5px transparent,inset 0 0 0 6px rgba(70,40,30,.25)}
+.lib-art .hm-postmark{position:absolute;left:auto;top:auto;right:7%;bottom:10%;width:36%;height:auto;rotate:-8deg;mix-blend-mode:multiply;overflow:hidden}
 .hm-to{position:absolute;left:9%;bottom:16%;font:400 clamp(18px,2.2vw,26px) 'Caveat',Georgia,serif;color:#3d2a1a;rotate:-2deg}
 .hm-env-flap{left:0;right:0;top:0;height:58%;transform-origin:50% 0;transform:rotateX(calc(var(--f) * -180deg));backface-visibility:visible;
   background:linear-gradient(180deg,#e7d4b0,#dcc49a);clip-path:polygon(0 0,100% 0,50% 100%);filter:drop-shadow(0 4px 6px rgba(0,0,0,.18));z-index:3}
@@ -1143,3 +1143,7 @@ body[data-desk=night] .dk-rail .dk-desks{color:#f3e3c8}
 .dk-rail .dk-desks{grid-template-columns:1fr 1fr}
 .dk-rail .dk-desks>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .dk-rail .dk-desks .dk-desk{min-width:0;padding:0 4px}
+/* keep the whole signature on the letter */
+.hm-letter{padding-right:7%}
+.hm-l-sig{font-size:clamp(15px,1.6vw,20px);padding-right:2%;white-space:nowrap}
+.hm-stamp{z-index:1}.hm-postmark{z-index:2}

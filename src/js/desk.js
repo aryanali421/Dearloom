@@ -708,7 +708,7 @@ function hmEnvelopeHTML() {
   return `<div class="hm-env" style="--p:0" role="img" aria-label="A sealed envelope that opens to reveal a handwritten letter">
     <div class="hm-env-back"></div>
     <div class="hm-letter"><p class="hm-l-k">A letter, kept</p><p class="hm-l-t">Dear you,</p><p class="hm-l-b">Some words deserve more than a message. These ones are for keeping.</p><i></i><i></i><i class="s"></i><p class="hm-l-sig">with love, always</p></div>
-    <div class="hm-env-front"><span class="hm-stamp" aria-hidden="true"><b>✳</b><small>Dearloom · 1st class</small></span><span class="hm-postmark" aria-hidden="true"></span><span class="hm-to">For someone special</span></div>
+    <div class="hm-env-front"><span class="hm-stamp" aria-hidden="true"><b>✳</b><small>Dearloom · 1st class</small></span><svg class="hm-postmark" viewBox="0 0 150 80" aria-hidden="true"><g fill="none" stroke="rgba(70,40,30,.42)" stroke-width="1.4"><circle cx="40" cy="40" r="30"/><circle cx="40" cy="40" r="23"/><path d="M76 26c8-5 16 5 24 0s16 5 24 0 16 5 24 0M76 40c8-5 16 5 24 0s16 5 24 0 16 5 24 0M76 54c8-5 16 5 24 0s16 5 24 0 16 5 24 0"/></g><g fill="rgba(70,40,30,.5)" font-family="'Special Elite','Courier New',monospace" text-anchor="middle"><text x="40" y="37" font-size="7.5" letter-spacing="1">DEARLOOM</text><text x="40" y="48" font-size="6.5">BY HAND</text></g></svg><span class="hm-to">For someone special</span></div>
     <div class="hm-env-flap"></div>
     <button class="hm-seal" aria-label="Break the seal"><span class="h l">${wax}</span><span class="h r">${wax}</span><svg class="dl-crack" viewBox="0 0 100 100" aria-hidden="true"><polyline points="${DL_CRACK}"/></svg></button>
     <p class="hm-hint">Scroll, or tap the seal</p></div>`;
@@ -739,7 +739,8 @@ function hmEnvOpen() {
     art.querySelector('svg[role=img]')?.remove();
     art.insertAdjacentHTML('beforeend', hmEnvelopeHTML());
     art.querySelector('.hm-seal').addEventListener('click', hmEnvOpen);
-    if (dlCalm()) { const e = art.querySelector('.hm-env'); e.dataset.min = 1; hmEnvSet(1); } else hmEnvSet(0);
+    /* Every visit starts sealed: nothing about the envelope is remembered, and the page always opens at the top. */
+    try { history.scrollRestoration = 'manual'; } catch (e) {} if (scrollY > 0) scrollTo(0, 0); hmEnvSet(0);
   }
   return r;
 }; }

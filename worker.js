@@ -81,6 +81,7 @@ async function ready(env) {
   for (const col of ['meta TEXT', 'sent_at REAL', 'opened_at REAL', 'opens INTEGER DEFAULT 0', 'mail_id TEXT']) { try { await one(env, 'ALTER TABLE letters ADD COLUMN ' + col); } catch (e) { /* already there */ } }
   await one(env, 'CREATE TABLE IF NOT EXISTS media(hash TEXT, n INTEGER, total INTEGER, owner TEXT, data TEXT, PRIMARY KEY(hash, n))');
   await one(env, 'CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT)');
+  await one(env, 'CREATE TABLE IF NOT EXISTS resets(hash TEXT PRIMARY KEY, email TEXT, at REAL, exp REAL, used INTEGER DEFAULT 0)');
   READY = true;
 }
 
@@ -257,6 +258,47 @@ async function handle(path, d, auth, env, ctx) {
     }
     const t = token(); await one(env, 'INSERT INTO sessions VALUES (?,?)', [t, e]);
     return json({token: t, email: e});
+  }
+  /* Forgotten password: email a one-time link that works for 30 minutes.
+     The answer is the same whether or not the email has an account, so
+     nobody can use this to find out who has one. Only a hash of the link's
+     code is stored, so the database alone can't be used to reset anyone. */
+  if (path === '/api/forgot') {
+    const e = String(d.email || '').trim().toLowerCase();
+    need(e.includes('@') && e.length < 200, 'Enter the email you signed up with.');
+    const done = json({ok: true});
+    need(!mailReady(env), 'Email isn’t set up on this site yet, so a reset link can’t be sent.', 503);
+    const u = (await one(env, 'SELECT email FROM users WHERE email=?', [e])).rows[0]; if (!u) return done;
+    const recent = (await one(env, 'SELECT COUNT(*) AS n, MAX(at) AS last FROM resets WHERE email=? AND at>?', [e, now() - 3600])).rows[0];
+    if (recent.n >= 3 || now() - (recent.last || 0) < 60) return done;
+    const base = pub(env);
+    const code = token(32), h = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code)));
+    await one(env, 'INSERT INTO resets(hash,email,at,exp) VALUES (?,?,?,?)', [h, e, now(), now() + 1800]);
+    const link = `${base}/?reset=${code}`;
+    const html = `<div style="background:#f6eedf;padding:32px 16px;font-family:Georgia,serif;color:#2a1d12"><div style="max-width:480px;margin:auto;background:#fffaf0;border:1px solid #e3d3b4;border-radius:4px;padding:32px">
+      <p style="margin:0 0 6px;font:12px/1 'Courier New',monospace;letter-spacing:.18em;text-transform:uppercase;color:#8a6a48">Dearloom</p>
+      <h1 style="margin:0 0 16px;font:400 26px Georgia,serif">Choose a new password</h1>
+      <p style="font-size:16px;line-height:1.6">Someone (hopefully you) asked to reset the password for <b>${e.replace(/[<>&"]/g, '')}</b>. This link works once, for the next 30 minutes.</p>
+      <p style="margin:24px 0"><a href="${link}" style="display:inline-block;background:#8e2f3c;color:#fff;text-decoration:none;padding:12px 22px;border-radius:8px;font-size:16px">Choose a new password</a></p>
+      <p style="font-size:14px;line-height:1.6;color:#6b5640">If you didn’t ask for this, you can ignore this email. Your password stays the same.</p></div></div>`;
+    const text = `Choose a new password for your Dearloom account (${e}).\n\nThis link works once, for the next 30 minutes:\n${link}\n\nIf you didn't ask for this, ignore this email. Your password stays the same.`;
+    ctx.waitUntil(sendMail(env, e, 'Reset your Dearloom password', html, text, 'Dearloom').catch(err => console.log('Reset mail failed', err.message)));
+    return done;
+  }
+  if (path === '/api/reset') {
+    const code = String(d.token || ''), p = String(d.password || '');
+    need(p.length >= 8, 'Choose a password with at least 8 characters.');
+    need(/^[\w-]{20,100}$/.test(code), 'This reset link isn’t valid. Ask for a new one.');
+    const h = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code)));
+    const r = (await one(env, 'SELECT email,exp,used FROM resets WHERE hash=?', [h])).rows[0];
+    need(r && !r.used, 'This reset link has already been used or isn’t valid. Ask for a new one.');
+    need(r.exp > now(), 'This reset link has expired. Ask for a new one.');
+    const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+    await one(env, 'UPDATE users SET pw=? WHERE email=?', [`v2$${PW_ITER}$${salt}$${await pwHash(p, salt, PW_ITER, env.PEPPER)}`, r.email]);
+    await one(env, 'UPDATE resets SET used=1 WHERE email=?', [r.email]);
+    await one(env, 'DELETE FROM sessions WHERE email=?', [r.email]);
+    const t = token(); await one(env, 'INSERT INTO sessions VALUES (?,?)', [t, r.email]);
+    return json({token: t, email: r.email});
   }
   if (path === '/api/open' || path === '/api/reply') {
     const r = (await one(env, 'SELECT id,owner,status,due,meta,data FROM letters WHERE id=?', [String(d.id || '')])).rows[0];

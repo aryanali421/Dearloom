@@ -241,3 +241,9 @@ html[data-words=fade] .jr-sheet.reveal .w{animation:jr-fade-in 1.3s ease .2s bot
 html[data-words=instant] .jr-sheet.reveal .w{animation:none!important;opacity:1!important}
 .dl-words b{font:600 13px 'Fraunces',Georgia,serif;letter-spacing:-.02em}
 @media(max-width:560px){.dl-words span{display:none}}
+
+/* ---------- v18.1 · Forgot password ---------- */
+.pw-forgot{margin-top:10px;padding:6px 0;border:0;background:none;color:var(--gold,#e6b96a);font:inherit;font-size:15px;text-decoration:underline;text-underline-offset:4px;cursor:pointer;min-height:auto}
+.pw-forgot:hover{opacity:.85}
+.dk-signin .pw-forgot{margin:0;color:var(--dk-wax)}
+.pw-panel{max-width:560px}.pw-lead{line-height:1.6;opacity:.9;margin:0 0 18px}

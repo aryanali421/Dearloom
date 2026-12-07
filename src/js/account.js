@@ -126,3 +126,50 @@ async function ltDelete(i, btn) {
     } catch (e) { notice(/Unknown endpoint/i.test(e.message) ? 'Deleting needs the latest server file (worker.js). Upload it to GitHub and try again.' : e.message); }
   });
 }
+;
+/* ################################################################
+   v18.1 · Forgot password
+   "Forgot password?" sends a one-time link by email. The link opens
+   Dearloom at /?reset=…, where you choose a new password and are signed
+   in. The code is removed from the address bar straight away.
+   ################################################################ */
+function pwForgotHTML(email) {
+  return `<div class="panel pw-panel"><h2>Forgot your password?</h2><p class="pw-lead">Enter the email you signed up with. If it has an account, we’ll send a link to choose a new password. It works for 30 minutes.</p>
+    <label for="fp-email">Email</label><input id="fp-email" type="email" inputmode="email" autocomplete="email" value="${esc(email || '')}">
+    <div class="actions"><button class="primary" id="fp-send" onclick="pwForgotSend(this)">Send reset link</button><button onclick="auth()">Back to sign in</button></div><p id="notice" class="notice" aria-live="polite"></p></div>`;
+}
+function pwForgot(email) { if (typeof DK !== 'undefined') DK.active = false; app.innerHTML = pwForgotHTML(email ?? document.querySelector('#email,#dk-email')?.value); document.body.classList.remove('dk-on'); scrollTo(0, 0); setTimeout(() => document.querySelector('#fp-email')?.focus(), 50); }
+async function pwForgotSend(btn) {
+  const email = document.querySelector('#fp-email').value.trim();
+  if (!email.includes('@')) return notice('Enter the email you signed up with.');
+  btn.disabled = true; btn.textContent = 'Sending…';
+  try {
+    await api('forgot', {email});
+    app.innerHTML = `<div class="panel pw-panel"><h2>Check your email</h2><p class="pw-lead">If <b>${esc(email)}</b> has a Dearloom account, a reset link is on its way. It can take a minute; check spam or promotions too.</p><div class="actions"><button onclick="auth()">Back to sign in</button><button onclick="pwForgot(${esc(JSON.stringify(email))})">Send again</button></div></div>`;
+  } catch (e) { btn.disabled = false; btn.textContent = 'Send reset link'; notice(e.message); }
+}
+function pwResetScreen(code) {
+  app.innerHTML = `<div class="panel pw-panel"><h2>Choose a new password</h2><p class="pw-lead">At least 8 characters. You’ll be signed out everywhere else.</p>
+    <label for="rp-1">New password</label><input id="rp-1" type="password" autocomplete="new-password" minlength="8">
+    <label for="rp-2">Type it again</label><input id="rp-2" type="password" autocomplete="new-password" minlength="8">
+    <div class="actions"><button class="primary" id="rp-go">Save new password</button><button onclick="pwForgot('')">Send a new link</button></div><p id="notice" class="notice" aria-live="polite"></p></div>`;
+  const go = document.querySelector('#rp-go');
+  const run = async () => {
+    const a = document.querySelector('#rp-1').value, b = document.querySelector('#rp-2').value;
+    if (a.length < 8) return notice('Use at least 8 characters.');
+    if (a !== b) return notice('The two passwords don’t match.');
+    go.disabled = true; go.textContent = 'Saving…';
+    try {
+      session = await api('reset', {token: code, password: a}); localStorage.setItem('unfoldSession', JSON.stringify(session)); account();
+      app.innerHTML = `<div class="panel pw-panel"><h2>Password changed</h2><p class="pw-lead">You’re signed in as <b>${esc(session.email)}</b>.</p><div class="actions"><button class="primary" onclick="typeof dkBegin==='function'?dkBegin():studio()">Open my writing desk</button><button onclick="home()">Home</button></div></div>`;
+    } catch (e) { go.disabled = false; go.textContent = 'Save new password'; notice(e.message); }
+  };
+  go.onclick = run; document.querySelector('#rp-2').addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
+  setTimeout(() => document.querySelector('#rp-1')?.focus(), 50);
+}
+/* Add the link to both sign-in forms. */
+{ const a0 = auth; auth = function () { const r = a0.apply(this, arguments); const acts = app.querySelector('.panel .actions'); if (!session && acts && !app.querySelector('.pw-forgot')) acts.insertAdjacentHTML('afterend', `<button type="button" class="pw-forgot" onclick="pwForgot()">Forgot password?</button>`); return r; }; }
+new MutationObserver(() => { const s = document.querySelector('.dk-signin .dk-row'); if (s && !s.querySelector('.pw-forgot')) s.insertAdjacentHTML('beforeend', `<button type="button" class="dk-link pw-forgot" onclick="pwForgot()">Forgot password?</button>`); }).observe(document.documentElement, {childList: true, subtree: true});
+/* Arriving from the email link. */
+{ const code = new URLSearchParams(location.search).get('reset');
+  if (code && /^[\w-]{20,100}$/.test(code)) { history.replaceState(null, '', location.pathname); const h0 = home; let once = true; home = function () { if (once) { once = false; return pwResetScreen(code); } return h0.apply(this, arguments); }; } }

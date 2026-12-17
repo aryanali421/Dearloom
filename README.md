@@ -216,6 +216,12 @@ The free-hosting blueprint now creates a service called `dearloom`.
   - Readable small text on every desk colour, the header button in light mode, and Delete.
   - The preview envelope no longer clips names.
 
+## v18.4 · Send it from your own email
+- New first choice on the Send step: **From my own email** (now the default). Dearloom seals the letter, then opens a ready-written email in Gmail, Outlook or the device's mail app; the writer just presses Send. Mail from a real person reaches the inbox far more often than mail sent by a website.
+- **A link to share** now has Share (the phone's share menu), WhatsApp, Gmail, Outlook and Mail app buttons.
+- The message can be edited ("Edit your message"). An access code is never put in the message; the writer is told to send it separately.
+- "Dearloom emails it" and "On a special date" still use Mailjet, as before.
+
 ## v18.3 · What's kept on this device
 - **Kept on the device (preferences):** less motion, how words appear, light/dark site, Day/Night desk, desk sounds, and which photos/songs were already uploaded.
 - **Kept while you write or are signed in:** your sign-in, the letter you're writing and its photos, a backup of the previous letter, where you were on the desk.

@@ -1147,3 +1147,16 @@ body[data-desk=night] .dk-rail .dk-desks{color:#f3e3c8}
 .hm-letter{padding-right:7%}
 .hm-l-sig{font-size:clamp(15px,1.6vw,20px);padding-right:2%;white-space:nowrap}
 .hm-stamp{z-index:1}.hm-postmark{z-index:2}
+
+/* ---------- v18.4 · Send it from your own email / share ---------- */
+.dk-share{margin:var(--s5) auto 0;max-width:620px;text-align:left}
+.dk-share-k{margin:var(--s4) 0 var(--s2);font:400 11px/1 'Special Elite','Courier New',monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--dk-muted)}
+.dk-share-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.dk-share-b{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:62px;padding:10px 16px;border-radius:var(--r-ctl);border:1px solid var(--dk-line2);background:var(--dk-paper);color:var(--dk-ink);text-decoration:none;text-align:left;font:inherit;cursor:pointer;transition:border-color .2s,transform .2s}
+.dk-share-b:hover{border-color:var(--dk-wax);transform:translateY(-1px)}
+.dk-share-b b{font:500 16.5px var(--dk-head)}.dk-share-b small{font:400 13px var(--dk-body);color:var(--dk-soft)}
+.dk-share-b.primary{background:#8e2f3c;border-color:#8e2f3c;color:#fff8f0}.dk-share-b.primary small{color:#f3d8d4}
+.dk-share .dk-note{margin:var(--s3) 0 0;font:400 14px/1.5 var(--dk-body);color:var(--dk-soft)}
+.dk-share-text{margin-top:var(--s3);font:400 14.5px/1.55 var(--dk-body);color:var(--dk-soft)}
+.dk-share-text summary{cursor:pointer;color:var(--dk-wax);min-height:36px;display:flex;align-items:center}
+.dk-share-text p{margin:6px 0;padding:0 2px;overflow-wrap:anywhere}

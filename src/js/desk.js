@@ -289,28 +289,30 @@ const DK_VIEW = {
   },
 
   deliver: () => {
-    const W = DK.when || 'now', tz = Intl.DateTimeFormat().resolvedOptions().timeZone, e = draft.email || {}, D = emDefaults();
-    return `${dkHead('How should it arrive?', dkTo() ? `${esc(dkTo())} gets a beautiful email with a wax-sealed button.` : 'They get a beautiful email with a wax-sealed button.', '5 · Send')}
-    ${dkPicks('when', [{v: 'now', t: 'Right now', s: 'Lands in a minute or two', art: '<span class="dk-big">✉</span>'}, {v: 'date', t: 'On a special date', s: 'A birthday, or years from now', art: '<span class="dk-big">◷</span>'}, {v: 'link', t: 'Just a private link', s: 'No email; you share it', art: '<span class="dk-big">⚭</span>'}], W)}
-    ${W !== 'link' ? `<label class="dk-field"><span>${dkTo() ? esc(dkTo()) + '’s' : 'Their'} email</span><input class="dk-in" id="dk-to-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="send" value="${esc(DK.email || '')}" placeholder="name@example.com" data-f="email"></label>` : ''}
+    const W = DK.when || 'mine', tz = Intl.DateTimeFormat().resolvedOptions().timeZone, e = draft.email || {}, D = emDefaults();
+    return `${dkHead('How should it arrive?', W === 'mine' ? 'We seal it, then open an email from you, ready to send.' : W === 'link' ? 'We seal it and give you a link to share however you like.' : dkTo() ? `${esc(dkTo())} gets a beautiful email with a wax-sealed button.` : 'They get a beautiful email with a wax-sealed button.', '5 · Send')}
+    ${dkPicks('when', [{v: 'mine', t: 'From my own email', s: 'You press send; best for the inbox', art: '<span class="dk-big">✍</span>'}, {v: 'now', t: 'Dearloom emails it', s: 'Lands in a minute or two', art: '<span class="dk-big">✉</span>'}, {v: 'date', t: 'On a special date', s: 'A birthday, or years from now', art: '<span class="dk-big">◷</span>'}, {v: 'link', t: 'A link to share', s: 'WhatsApp, Instagram, anywhere', art: '<span class="dk-big">⚭</span>'}], W)}
+    ${W !== 'link' ? `<label class="dk-field"><span>${dkTo() ? esc(dkTo()) + '’s' : 'Their'} email${W === 'mine' ? ' <small>optional; fills in “To”</small>' : ''}</span><input class="dk-in" id="dk-to-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="send" value="${esc(DK.email || '')}" placeholder="name@example.com" data-f="email"></label>` : ''}
     ${W === 'date' ? `<div class="dk-two"><label class="dk-field"><span>Date and time <small>(${esc(tz)})</small></span><input class="dk-in" id="dk-due" type="datetime-local" value="${esc(DK.due || '')}" data-f="due"></label><label class="dk-field"><span>Send it again</span><select class="dk-in" data-f="repeat">${[['0', 'Just once'], ['365', 'Every year'], ['30', 'Every month'], ['7', 'Every week']].map(([v, t]) => `<option value="${v}" ${(DK.repeat || '0') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>` : ''}
-    ${W !== 'link' ? dkMore('email', 'Edit the email they receive', `<label class="dk-field"><span>Subject</span><input class="dk-in" maxlength="150" value="${esc(e.subject || '')}" placeholder="${esc(D.subject)}" data-f="em.subject"></label>
+    ${W === 'mine' ? dkMore('mine', 'Edit your message', `<label class="dk-field"><span>Subject</span><input class="dk-in" maxlength="150" value="${esc(e.mineSubject || '')}" placeholder="${esc(dkMineDefaults().subject)}" data-f="em.mineSubject"></label><label class="dk-field"><span>Message <small>the link is added at the end</small></span><textarea class="dk-in dk-grow" rows="4" maxlength="1200" placeholder="${esc(dkMineDefaults().message)}" data-f="em.mineMessage">${esc(e.mineMessage || '')}</textarea></label>`) : ''}
+    ${W !== 'link' && W !== 'mine' ? dkMore('email', 'Edit the email they receive', `<label class="dk-field"><span>Subject</span><input class="dk-in" maxlength="150" value="${esc(e.subject || '')}" placeholder="${esc(D.subject)}" data-f="em.subject"></label>
       <label class="dk-field"><span>From</span><input class="dk-in" maxlength="60" value="${esc(e.fromName || '')}" placeholder="${esc(D.fromName)}" data-f="em.fromName"></label>
       <label class="dk-field"><span>Message above the button</span><textarea class="dk-in dk-grow" rows="3" maxlength="1200" placeholder="${esc(D.message)}" data-f="em.message">${esc(e.message || '')}</textarea></label>
       <label class="dk-field"><span>Button</span><input class="dk-in" maxlength="40" value="${esc(e.button || '')}" placeholder="${esc(D.button)}" data-f="em.button"></label>
       <div class="dk-mail"><div class="jr-inbox"><span class="jr-inbox-dot">✳</span><div><b id="mail-from">Dearloom</b><span id="mail-subject"></span><small id="mail-pre"></small></div></div><iframe id="mail-frame" title="Email preview" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe></div>`) : ''}
     ${dkMore('private', 'Access code and expiry', `<label class="dk-field"><span>Access code <small>they’ll need it to open the letter</small></span><input class="dk-in" autocomplete="off" value="${esc(draft.pin || '')}" data-f="pin"></label><label class="dk-field"><span>Stop working after <small>optional</small></span><input class="dk-in" type="datetime-local" value="${esc(draft.expires || '')}" data-f="expires"></label>`)}
     ${session ? '' : `<div class="dk-signin"><b>Sign in to send</b><small>Your letter is safe on this device. A free account lets us deliver it and keep it safe.</small><input class="dk-in" id="dk-email" type="email" inputmode="email" autocomplete="email" placeholder="Your email"><input class="dk-in" id="dk-pw" type="password" autocomplete="current-password" placeholder="Password (8+ characters)"><div class="dk-row"><button class="dk-next sm" data-dk="login" data-arg="login">Sign in</button><button class="dk-link" data-dk="login" data-arg="register">Create an account</button></div></div>`}
-    <button class="dk-seal-go" data-dk="seal" ${session ? '' : 'aria-disabled="true"'}><span class="dk-wax" aria-hidden="true">${esc(lookOf(draft).mark)}</span>${W === 'now' ? 'Seal & send now' : W === 'date' ? 'Seal & schedule' : 'Seal & make my link'}</button>`;
+    <button class="dk-seal-go" data-dk="seal" ${session ? '' : 'aria-disabled="true"'}><span class="dk-wax" aria-hidden="true">${esc(lookOf(draft).mark)}</span>${W === 'now' ? 'Seal & send now' : W === 'date' ? 'Seal & schedule' : W === 'mine' ? 'Seal & write my email' : 'Seal & make my link'}</button>`;
   },
 
   sent: () => {
     const r = DK.sentResult || {}, url = r.url || (location.origin + '/letter.html?letter=' + r.id);
     return `<section class="dk-sent"><div class="seal-stamp" aria-hidden="true"><span>${esc(lookOf(draft).mark)}</span></div>
-      <h1 class="dk-q">${DK.when === 'link' ? 'Your letter is sealed.' : 'It’s on its way.'}</h1>
-      <p class="dk-hint">${DK.when === 'now' ? `It should reach <b>${esc(DK.email)}</b> in a minute or two.` : DK.when === 'date' ? `It will arrive on <b>${esc(new Date(DK.dueAt * 1000).toLocaleString([], {dateStyle: 'full', timeStyle: 'short'}))}</b>.` : 'Anyone with this link can open it' + (draft.pin ? ' (with the access code).' : '.')}</p>
+      <h1 class="dk-q">${DK.when === 'mine' ? 'Sealed. Now send it from you.' : DK.when === 'link' ? 'Your letter is sealed.' : 'It’s on its way.'}</h1>
+      <p class="dk-hint">${DK.when === 'now' ? `It should reach <b>${esc(DK.email)}</b> in a minute or two.` : DK.when === 'date' ? `It will arrive on <b>${esc(new Date(DK.dueAt * 1000).toLocaleString([], {dateStyle: 'full', timeStyle: 'short'}))}</b>.` : DK.when === 'mine' ? 'Pick your mail below. Everything is filled in; just press Send.' : 'Anyone with this link can open it' + (draft.pin ? ' (with the access code).' : '.')}</p>
+      ${DK.when === 'mine' || DK.when === 'link' ? dkShareHTML(url) : ''}
       <div class="seal-link"><input id="seal-url" value="${esc(url)}" readonly aria-label="Letter link" onclick="this.select()"><button class="dk-next sm" onclick="sealCopy()">Copy link</button></div>
-      ${DK.when !== 'link' ? `<div class="tr-box tr-live" data-id="${esc(r.id)}">${trHTML({id: r.id, status: 'scheduled', due: DK.dueAt, recipient: DK.email})}</div>` : ''}
+      ${DK.when !== 'link' && DK.when !== 'mine' ? `<div class="tr-box tr-live" data-id="${esc(r.id)}">${trHTML({id: r.id, status: 'scheduled', due: DK.dueAt, recipient: DK.email})}</div>` : ''}
       <div class="dk-row center"><button class="dk-link" data-dk="lib">See all my letters</button><button class="dk-link" data-dk="fresh">Write another letter</button></div></section>`;
   }
 };
@@ -501,16 +503,18 @@ async function dkAddPhotos(i, files) {
 function dkRead() { save(); const sc = DK.screen; jrPreviewFrom(mkPlayable(), () => dkGo(sc, {keep: true, push: false})); }
 async function dkSeal(btn) {
   if (!session) { document.querySelector('#dk-email')?.focus(); return notice('Sign in first, just above, so we can deliver it.'); }
-  const W = DK.when || 'now', em = (document.querySelector('#dk-to-email')?.value || DK.email || '').trim(); DK.email = em;
-  if (W !== 'link' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { const el = document.querySelector('#dk-to-email'); el?.classList.add('dk-nudge'); el?.focus(); return notice('Add their email address.'); }
+  const W = DK.when || 'mine', em = (document.querySelector('#dk-to-email')?.value || DK.email || '').trim(); DK.email = em;
+  if (W === 'mine' && em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { document.querySelector('#dk-to-email')?.focus(); return notice('That email doesn’t look right. Fix it, or leave it empty.'); }
+  if (W !== 'link' && W !== 'mine' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { const el = document.querySelector('#dk-to-email'); el?.classList.add('dk-nudge'); el?.focus(); return notice('Add their email address.'); }
   let due = Date.now() / 1000;
   if (W === 'date') { const v = document.querySelector('#dk-due')?.value || DK.due; if (!v) { document.querySelector('#dk-due')?.focus(); return notice('Pick a date and time.'); } due = new Date(v).getTime() / 1000; if (due < Date.now() / 1000 - 60) return notice('That time has passed. Pick a future date.'); }
   mkPrune(true);
   await uiWith(btn, 'Sealing…', async () => {
-    const r = await persist(W === 'link' ? 'published' : 'scheduled', {recipient: W === 'link' ? '' : em, due, repeat: W === 'date' ? Number(DK.repeat || 0) || 0 : 0});
+    const own = W === 'link' || W === 'mine';
+    const r = await persist(own ? 'published' : 'scheduled', {recipient: own ? '' : em, due, repeat: W === 'date' ? Number(DK.repeat || 0) || 0 : 0});
     if (!r) return;
     DK.sentResult = r; DK.dueAt = due; DK.when = W; dkTap(); dkGo('sent');
-    if (W === 'link') return;
+    if (own) return;
     let k = 0; const tick = async () => { const box = document.querySelector('.tr-live'); if (!box) return; const st = await trRefresh(r.id, box); k++; if (st && (st.status === 'failed' || (st.sent_at && (st.mail || k > 6)))) return; if (k < 30) setTimeout(tick, k < 6 ? 4000 : 10000); };
     setTimeout(tick, W === 'now' ? 2500 : 1500);
   });
@@ -845,4 +849,50 @@ async function dkRecoQuestions(btn) {
     out.innerHTML = `<ul>${(r.questions || []).map(x => `<li><div><span dir="auto">${esc(x.q)}</span><small dir="auto">${esc(x.why)}</small></div><button class="dk-chip" data-ai-addq="${esc(x.q)}">＋ Add</button></li>`).join('')}</ul>`;
   } catch (e) { out.innerHTML = `<p class="dk-note">${esc(e.message || 'The helper is unavailable right now.')}</p>`; }
   btn.disabled = false; btn.textContent = '✧ Suggest more questions';
+}
+
+;
+/* ################################################################
+   v18.4 · Send it from your own email, or share the link anywhere
+   After sealing, Dearloom opens a ready-written email in the writer's own
+   Gmail, Outlook or mail app (they press Send), or the phone's share menu
+   for WhatsApp and the rest. Mail that comes from a real person lands in
+   the inbox far more often than mail sent by a website.
+   ################################################################ */
+function dkMineDefaults() {
+  const to = (draft.to || '').trim(), frm = (draft.from || '').trim();
+  return {subject: to ? `A letter for you, ${to} ✉` : 'I wrote you a letter ✉',
+    message: `${to ? to + ', I' : 'I'} wrote you a letter. Find a quiet moment, then break the seal here:`, sign: frm};
+}
+function dkMineText(url) {
+  const D = dkMineDefaults(), e = draft.email || {};
+  const subject = (e.mineSubject || '').trim() || D.subject;
+  let body = ((e.mineMessage || '').trim() || D.message) + '\n\n' + url;
+  if (D.sign && !(e.mineMessage || '').includes(D.sign)) body += '\n\n' + D.sign;
+  return {subject, body};
+}
+function dkShareHTML(url) {
+  const {subject, body} = dkMineText(url), to = DK.when === 'mine' ? (DK.email || '') : '', q = encodeURIComponent;
+  const gmail = `https://mail.google.com/mail/?view=cm&fs=1&to=${q(to)}&su=${q(subject)}&body=${q(body)}`;
+  const outlook = `https://outlook.live.com/mail/0/deeplink/compose?to=${q(to)}&subject=${q(subject)}&body=${q(body)}`;
+  const mailto = `mailto:${to.replace(/[^\w.@+-]/g, '')}?subject=${q(subject)}&body=${q(body)}`;
+  const wa = `https://wa.me/?text=${q(subject.replace(/ ✉$/, '') + '\n\n' + body)}`;
+  const mail = `<a class="dk-share-b primary" href="${esc(gmail)}" target="_blank" rel="noopener"><b>Gmail</b><small>opens a new email</small></a>
+    <a class="dk-share-b" href="${esc(outlook)}" target="_blank" rel="noopener"><b>Outlook</b><small>Hotmail, Live</small></a>
+    <a class="dk-share-b" href="${esc(mailto)}"><b>Mail app</b><small>on this device</small></a>`;
+  const share = `${navigator.share ? `<button class="dk-share-b${DK.when === 'link' ? ' primary' : ''}" onclick="dkShareNative(this)"><b>Share…</b><small>WhatsApp, Instagram, more</small></button>` : ''}
+    <a class="dk-share-b${DK.when === 'link' && !navigator.share ? ' primary' : ''}" href="${esc(wa)}" target="_blank" rel="noopener"><b>WhatsApp</b><small>send as a message</small></a>`;
+  return `<div class="dk-share" data-url="${esc(url)}">
+    ${DK.when === 'mine' ? `<p class="dk-share-k">Send it from</p><div class="dk-share-row">${mail}</div><p class="dk-share-k">Or share the link</p><div class="dk-share-row">${share}</div>`
+      : `<p class="dk-share-k">Share it</p><div class="dk-share-row">${share}${mail}</div>`}
+    ${draft.pin ? `<p class="dk-note">The access code isn’t in the message, so the link alone can’t open it. Send <b>${esc(draft.pin)}</b> to them another way, like a text.</p>` : ''}
+    <details class="dk-share-text"><summary>See the message</summary><p><b>${esc(subject)}</b></p><p>${esc(body).replace(/\n/g, '<br>')}</p><button class="dk-link" onclick="dkShareCopyText(this)">Copy the message</button></details></div>`;
+}
+async function dkShareNative(btn) {
+  const url = btn.closest('.dk-share').dataset.url, {subject, body} = dkMineText(url);
+  try { await navigator.share({title: subject, text: body.replace(url, '').trim(), url}); } catch (e) { if (e.name !== 'AbortError') notice('Sharing didn’t open. Use Copy link instead.'); }
+}
+async function dkShareCopyText(btn) {
+  const url = btn.closest('.dk-share').dataset.url, {subject, body} = dkMineText(url);
+  try { await navigator.clipboard.writeText(subject + '\n\n' + body); notice('Message copied.'); } catch (e) { notice('Couldn’t copy. Select the text and copy it.'); }
 }
